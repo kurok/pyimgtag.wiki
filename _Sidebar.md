@@ -1,0 +1,15 @@
+## pyimgtag Wiki
+
+- [Home](Home)
+- [Tagging Your Photos](Tagging-Your-Photos)
+- [Reviewing Results](Reviewing-Results)
+- [Managing Your Library](Managing-Your-Library)
+- [Face Recognition](Face-Recognition)
+- [Advanced Topics](Advanced-Topics)
+
+---
+
+**Reference**
+- [All Flags](Reference-All-Flags)
+- [Output Schema](Reference-Output-Schema)
+- [Troubleshooting](Troubleshooting-and-Preflight)
