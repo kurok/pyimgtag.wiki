@@ -137,3 +137,21 @@ Positional: `TAG [TAG ...]`
 |---|---|---|
 | `--into TAG` | required | Target tag name |
 | `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress database |
+
+## `pyimgtag judge`
+
+| Flag | Default | Description |
+|---|---|---|
+| `--input-dir PATH` | — | Exported image folder to scan |
+| `--photos-library PATH` | — | Apple Photos library (macOS only) |
+| `--extensions EXT,...` | `jpg,jpeg,heic,png,tiff,webp` | File types to include |
+| `--limit N` | unlimited | Maximum number of images to score |
+| `--min-score SCORE` | — | Only show results with weighted score ≥ SCORE |
+| `--sort-by score\|name` | `score` | Final sort order of results |
+| `--output-json FILE` | — | Write ranked results to a JSON file |
+| `--verbose` | false | Show per-criterion score breakdown |
+| `--no-recursive` | false | Do not scan subdirectories |
+| `--model NAME` | `gemma4:e4b` | Ollama model to use |
+| `--ollama-url URL` | `http://localhost:11434` | Ollama API base URL |
+| `--max-dim N` | `1280` | Maximum image dimension sent to model |
+| `--timeout N` | `120` | Per-request timeout in seconds |

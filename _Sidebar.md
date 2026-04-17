@@ -2,6 +2,7 @@
 
 - [Home](Home)
 - [Tagging Your Photos](Tagging-Your-Photos)
+- [Scoring Photos](Scoring-Photos)
 - [Reviewing Results](Reviewing-Results)
 - [Managing Your Library](Managing-Your-Library)
 - [Face Recognition](Face-Recognition)
