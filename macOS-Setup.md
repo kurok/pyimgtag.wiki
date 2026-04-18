@@ -1,0 +1,74 @@
+# macOS Setup
+
+## Prerequisites
+
+- macOS 13+ (Ventura) recommended; macOS 12 (Monterey) minimum
+- Python 3.11 or later
+- [Ollama](https://ollama.com) installed
+
+```bash
+# Install Homebrew (if needed)
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+# Install Ollama and exiftool
+brew install ollama exiftool
+
+# Pull the Gemma model
+ollama pull gemma4:e4b
+```
+
+## Installation
+
+```bash
+# From PyPI (recommended)
+pip install "pyimgtag[all]"
+
+# From source
+git clone https://github.com/kurok/pyimgtag.git
+cd pyimgtag
+pip install -e ".[all,dev]"
+```
+
+The `[all]` extra includes: `pillow-heif` (HEIC), `photoscript` (Photos integration), `rawpy` (RAW files).
+
+## Permissions
+
+Apple Photos library access requires **Full Disk Access** for your terminal app:
+
+1. Open **System Settings** → **Privacy & Security** → **Full Disk Access**
+2. Add your terminal app (Terminal.app or iTerm2)
+3. Re-run pyimgtag
+
+## Use Cases
+
+### Tag your Photos library and write back to Photos
+```bash
+pyimgtag run --photos-library ~/Pictures/Photos\ Library.photoslibrary \
+  --write-back --limit 50
+```
+
+### Score photo quality
+```bash
+pyimgtag judge --photos-library ~/Pictures/Photos\ Library.photoslibrary \
+  --min-score 4.0 --output-json ranking.json
+```
+
+### Import named faces from Apple Photos
+```bash
+pyimgtag faces import --photos-library ~/Pictures/Photos\ Library.photoslibrary
+```
+
+### Process exported HEIC photos
+```bash
+pyimgtag run --input-dir ~/Downloads/exported --write-exif
+```
+
+## Troubleshooting
+
+| Error | Solution |
+|---|---|
+| `Operation not permitted` on Photos library | Grant Full Disk Access to terminal in System Settings |
+| `exiftool: command not found` | `brew install exiftool` |
+| HEIC files not loading | `pip install pillow-heif` |
+| `Ollama not running` | `brew services start ollama` or `ollama serve` |
+| `model not found` | `ollama pull gemma4:e4b` |
