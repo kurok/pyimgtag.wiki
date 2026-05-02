@@ -10,6 +10,9 @@
 
 ---
 
+**Developer**
+- [Use-Case Diagrams](Use-Case-Diagrams)
+
 **Reference**
 - [All Flags](Reference-All-Flags)
 - [Output Schema](Reference-Output-Schema)

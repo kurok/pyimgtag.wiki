@@ -12,7 +12,9 @@ Tag images using a local Gemma model for searchable tags, with optional Apple Ph
 
 ## What is pyimgtag?
 
-pyimgtag uses a locally-running Gemma 4 model (via Ollama) to analyse images and generate 1–5 descriptive tags per photo. Everything runs on-device — no cloud, no data leaves your computer.
+pyimgtag uses a locally-running Gemma 4 model (via Ollama) to analyse images and generate 1–5 descriptive tags per photo. It can also score photos against a 13-criterion professional rubric on an integer 1–10 scale (`pyimgtag judge`). Everything runs on-device — no cloud, no data leaves your computer.
+
+For a visual walkthrough of every subcommand's algorithm, see **[Use-Case Diagrams](Use-Case-Diagrams)**.
 
 **Works on macOS, Linux, and Windows.** Apple Photos integration is macOS-only.
 
