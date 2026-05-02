@@ -12,6 +12,7 @@
 
 **Developer**
 - [Use-Case Diagrams](Use-Case-Diagrams)
+- [Choosing a Backend](Choosing-a-Backend)
 
 **Reference**
 - [All Flags](Reference-All-Flags)

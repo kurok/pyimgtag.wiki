@@ -12,7 +12,14 @@ Tag images using a local Gemma model for searchable tags, with optional Apple Ph
 
 ## What is pyimgtag?
 
-pyimgtag uses a locally-running Gemma 4 model (via Ollama) to analyse images and generate 1–5 descriptive tags per photo. It can also score photos against a 13-criterion professional rubric on an integer 1–10 scale (`pyimgtag judge`). Everything runs on-device — no cloud, no data leaves your computer.
+pyimgtag analyses images with a vision model and generates 1–5 descriptive tags per photo. It can also score photos against a 13-criterion professional rubric on an integer 1–10 scale (`pyimgtag judge`).
+
+By default the model runs **on-device** through a locally-running Gemma 4 model via [Ollama](https://ollama.ai), so your photos never leave your computer. Starting in 0.8.0 you can also point pyimgtag at:
+
+- a **remote Ollama** server with `--ollama-url http://host:11434`
+- one of three **hosted vision APIs** with `--backend anthropic | openai | gemini`
+
+See **[Choosing a Backend](Choosing-a-Backend)** for the full matrix of provider defaults, environment variables, and trade-offs.
 
 For a visual walkthrough of every subcommand's algorithm, see **[Use-Case Diagrams](Use-Case-Diagrams)**.
 
