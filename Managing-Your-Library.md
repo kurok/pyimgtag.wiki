@@ -148,12 +148,31 @@ whiteboard    1
 
 ### Merge tags
 
+`pyimgtag tags merge` takes two positional args: `SOURCE_TAG TARGET_TAG`.
+The source is removed; its photos receive the target tag.
+
 ```bash
-pyimgtag tags merge city street --into urban
+# Move every 'street' photo onto 'urban' (and drop 'street')
+pyimgtag tags merge street urban
+pyimgtag tags merge city urban
+
+# Preview without writing
+pyimgtag tags merge city urban --dry-run
 ```
+
+> Older drafts of this page used `--into` — that flag never shipped.
+> The current syntax is two positional args.
 
 ### Delete a tag
 
 ```bash
 pyimgtag tags delete screenshot
+pyimgtag tags delete screenshot --dry-run    # preview
+```
+
+### Rename a tag
+
+```bash
+pyimgtag tags rename golden-hour golden_hour
+pyimgtag tags rename golden-hour golden_hour --dry-run
 ```

@@ -80,12 +80,18 @@ Total weight: 85. Each criterion is rated 1–10 by the model; the final `weight
 | `--output-json FILE` | — | Write ranked results to a JSON file |
 | `--verbose` | false | Show per-criterion score breakdown |
 | `--no-recursive` | false | Do not scan subdirectories |
-| `--model NAME` | `gemma4:e4b` | Ollama model to use |
-| `--ollama-url URL` | `http://localhost:11434` | Ollama API base URL |
+| `--backend ollama\|anthropic\|openai\|gemini` | `ollama` | Vision-model backend (same as `pyimgtag run`) |
+| `--model NAME` | backend default | `gemma4:e4b` / `claude-sonnet-4-6` / `gpt-4o-mini` / `gemini-1.5-flash` |
+| `--ollama-url URL` | `http://localhost:11434` | Ollama API base URL (used when `--backend=ollama`) |
+| `--api-base URL` | provider default | Override the cloud-API base URL (anthropic / openai / gemini) |
+| `--api-key KEY` | env var | Cloud-API key; defaults to the provider's conventional env var |
 | `--max-dim N` | `1280` | Maximum image dimension sent to model |
 | `--timeout N` | `120` | Per-request timeout in seconds |
 | `--write-back` | false | Write `score:N` keyword back to Apple Photos (macOS only) |
 | `--write-back-mode overwrite\|append` | `overwrite` | Replace all keywords or merge with existing |
+| `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress DB; judge scores live in the same DB as `run` |
+| `--skip-judged` | false | Skip images already in `judge_scores` (resume across re-runs) |
+| `--web` / `--no-web` / `--web-host` / `--web-port` / `--no-browser` | — | Live dashboard knobs (default port `8770`) |
 
 ---
 

@@ -85,8 +85,10 @@ pyimgtag run --input-dir ~/Pictures/exported --write-exif
 ### Score photo quality and export ranking
 ```bash
 pyimgtag judge --input-dir ~/Pictures/exported \
-  --min-score 3.5 --output-json ranking.json
+  --min-score 7 --output-json ranking.json
 ```
+
+The judge scale is integer 1–10 (see [Scoring Photos](Scoring-Photos)).
 
 ### Process a specific date range
 ```bash

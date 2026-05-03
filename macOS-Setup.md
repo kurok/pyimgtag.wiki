@@ -29,7 +29,22 @@ cd pyimgtag
 pip install -e ".[all,dev]"
 ```
 
-The `[all]` extra includes: `pillow-heif` (HEIC), `photoscript` (Photos integration), `rawpy` (RAW files).
+The `[all]` extra includes: `pillow-heif` (HEIC), `photoscript` (Photos
+integration), `rawpy` (RAW files), `face-recognition` (face management),
+`fastapi` + `uvicorn` (review / faces UI).
+
+> **Face features need a second install step.** `face_recognition_models`
+> only lives on git, so the `[face]` and `[all]` extras can't pull it in
+> automatically:
+>
+> ```bash
+> python -m pip install \
+>     "face_recognition_models @ git+https://github.com/ageitgey/face_recognition_models"
+> ```
+>
+> The `[face]` / `[all]` extras pin `setuptools>=68.0,<81` so
+> `pkg_resources` keeps working. See **[Face Recognition](Face-Recognition)**
+> for full details.
 
 ## Permissions
 
@@ -50,12 +65,15 @@ pyimgtag run --photos-library ~/Pictures/Photos\ Library.photoslibrary \
 ### Score photo quality
 ```bash
 pyimgtag judge --photos-library ~/Pictures/Photos\ Library.photoslibrary \
-  --min-score 4.0 --output-json ranking.json
+  --min-score 8 --output-json ranking.json
 ```
+
+The judge scale is integer 1–10 (see [Scoring Photos](Scoring-Photos)).
 
 ### Import named faces from Apple Photos
 ```bash
-pyimgtag faces import --photos-library ~/Pictures/Photos\ Library.photoslibrary
+pyimgtag faces import-photos    # reads system default Photos library
+# or pass --photos-library /path/to/library.photoslibrary
 ```
 
 ### Process exported HEIC photos

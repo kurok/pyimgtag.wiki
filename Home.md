@@ -34,5 +34,7 @@ For a visual walkthrough of every subcommand's algorithm, see **[Use-Case Diagra
 | HEIC via sips (fast) | ✅ | ❌ | ❌ |
 | Apple Photos scanning | ✅ | ❌ | ❌ |
 | Apple Photos write-back | ✅ | ❌ | ❌ |
-| Face management | ✅ | ❌ | ❌ |
+| Face management (detect / cluster / apply) | ✅ | ✅ | ✅ |
+| Apple Photos faces import | ✅ | ❌ | ❌ |
 | RAW support (rawpy) | ✅ | ✅ | ✅ |
+| Local webapp (Dashboard / Review / Faces / Tags / Query / Judge / Edit / About) | ✅ | ✅ | ✅ |

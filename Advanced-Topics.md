@@ -70,7 +70,14 @@ pyimgtag run \
   --write-exif
 ```
 
-Requires `exiftool` installed. Writes `Description`, `Keywords`, and other fields. Use `--exif-fields` to choose which fields to write.
+Requires `exiftool` installed. Writes `Description`, `Keywords`, and other
+fields.
+
+| Flag | Default | Description |
+|---|---|---|
+| `--write-exif` | false | Write keywords and description to EXIF |
+| `--sidecar-only` | false | Write to an XMP sidecar instead of modifying the original |
+| `--metadata-format auto\|xmp\|iptc\|exif` | `auto` | Underlying tag set; `auto` picks the most compatible per file type |
 
 ## Reverse geocoding
 

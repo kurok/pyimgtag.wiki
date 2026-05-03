@@ -1,54 +1,68 @@
 # Face Recognition
 
-Detect faces, cluster them into person groups, and write person keywords to image metadata.
+Detect faces, cluster them into person groups, name the clusters (manually
+or by importing from Apple Photos), and write person keywords to image
+metadata. macOS-only for the Apple Photos import path; the rest works
+cross-platform if you can install `face_recognition`.
 
 → Example script: [`08_faces_workflow.sh`](https://github.com/kurok/pyimgtag/blob/main/examples/08_faces_workflow.sh)
 
 ## Prerequisites
 
-Face recognition requires the `face_recognition` library:
+`face_recognition` needs a companion package, `face_recognition_models`,
+which only lives on git — it was never published to PyPI. **You always
+need to install it as a separate step**, regardless of whether you got
+pyimgtag from PyPI or source: PyPI rejects packages whose metadata
+declares direct-URL dependencies.
 
 ```bash
-pip install face_recognition
-# macOS: brew install cmake dlib
+pip install 'pyimgtag[face]'      # or .[all]; models package NOT included
+python -m pip install \
+    "face_recognition_models @ git+https://github.com/ageitgey/face_recognition_models"
 ```
+
+If `pyimgtag faces scan` exits with a "Please install
+`face_recognition_models`" message and no traceback, you skipped that
+second command.
+
+If `pip show face_recognition_models` says it's installed but pyimgtag
+still complains, the likely culprit is a missing `pkg_resources` —
+setuptools 81 removed it. Pin below 81:
+
+```bash
+python -m pip install 'setuptools<81'
+```
+
+The `[face]` and `[all]` extras pin `setuptools>=68.0,<81` automatically.
+
+## The `pyimgtag faces` family
+
+```
+pyimgtag faces {scan,cluster,review,apply,import-photos,ui}
+```
+
+A typical workflow chains six sub-subcommands.
 
 ## Step 1: Scan for faces
 
 ```bash
 pyimgtag faces scan --input-dir ~/Pictures/exported
+# or
+pyimgtag faces scan --photos-library ~/Pictures/Photos\ Library.photoslibrary
 ```
 
-**Real output (on solid-color test fixtures — 0 faces detected as expected):**
-```
-Traceback (most recent call last):
-  File "<frozen runpy>", line 198, in _run_module_as_main
-  File "<frozen runpy>", line 88, in _run_code
-  File "/Users/yuriyr/work/pyimgtag/.worktrees/docs-wiki-guide/src/pyimgtag/__main__.py", line 8, in <module>
-    sys.exit(main())
-             ^^^^^^
-  File "/Users/yuriyr/work/pyimgtag/.worktrees/docs-wiki-guide/src/pyimgtag/main.py", line 317, in main
-    return _handle_faces(args)
-           ^^^^^^^^^^^^^^^^^^^
-  File "/Users/yuriyr/work/pyimgtag/.worktrees/docs-wiki-guide/src/pyimgtag/main.py", line 599, in _handle_faces
-    return _handle_faces_scan(args)
-           ^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/yuriyr/work/pyimgtag/.worktrees/docs-wiki-guide/src/pyimgtag/main.py", line 640, in _handle_faces_scan
-    count = scan_and_store(file_path, db, max_dim=args.max_dim, model=args.detection_model)
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/yuriyr/work/pyimgtag/.worktrees/docs-wiki-guide/src/pyimgtag/face_embedding.py", line 90, in scan_and_store
-    faces = detect_faces(image_path, max_dim=max_dim, model=model)
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/yuriyr/work/pyimgtag/.worktrees/docs-wiki-guide/src/pyimgtag/face_detection.py", line 72, in detect_faces
-    _check_face_recognition()
-  File "/Users/yuriyr/work/pyimgtag/.worktrees/docs-wiki-guide/src/pyimgtag/face_detection.py", line 23, in _check_face_recognition
-    raise ImportError(
-ImportError: face_recognition is not installed. Install the [face] extra: pip install pyimgtag[face]
-```
+| Flag | Default | Description |
+|---|---|---|
+| `--detection-model hog\|cnn` | `hog` | `hog` = fast CPU; `cnn` = accurate GPU |
+| `--max-dim N` | `1280` | Max image dimension for detection |
+| `--extensions EXT,...` | inherited | File types |
+| `--limit N` | unlimited | Cap images scanned |
+| `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress database |
+| `--web` / `--no-web` / `--web-host` / `--web-port` / `--no-browser` | — | Live dashboard knobs (default port `8770`) |
 
-Detection models:
-- `--model hog` (default) — fast, CPU only
-- `--model cnn` — accurate, requires GPU
+> Older releases used `--model` for the detection model; from v0.13.x
+> onwards the flag is `--detection-model` so it doesn't collide with
+> the vision-model `--model` flag on `run` / `judge`.
 
 ## Step 2: Cluster into persons
 
@@ -56,29 +70,59 @@ Detection models:
 pyimgtag faces cluster --eps 0.5 --min-samples 2
 ```
 
-`--eps` controls how similar two face embeddings must be to be in the same cluster (lower = stricter). `--min-samples` is the minimum faces to form a named person.
+| Flag | Default | Description |
+|---|---|---|
+| `--eps FLOAT` | `0.5` | DBSCAN eps radius — lower = stricter cluster membership |
+| `--min-samples N` | `2` | Minimum faces required to form a named person |
+| `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress database |
 
 ## Step 3: Review detected persons
 
 ```bash
-pyimgtag faces review
+pyimgtag faces review     # CLI listing
+pyimgtag faces ui         # interactive UI on http://127.0.0.1:8766
 ```
 
-Lists detected person groups with face counts.
+`pyimgtag faces ui` boots the unified webapp with the Faces page in
+focus — rename clusters, merge, delete, and inspect representative
+thumbnails. `--host`, `--port`, `--db` available.
 
-## Step 4: Write person keywords
+## Step 4 (optional): Import named persons from Apple Photos
 
 ```bash
-pyimgtag faces apply --write-exif
+pyimgtag faces import-photos
 ```
 
-Writes each detected person as a keyword into image EXIF metadata.
+Reads named persons from the macOS Apple Photos library (system default
+library by default; pass `--photos-library` to point at another). This
+uses a bulk AppleScript walk over Photos' `people` collection — see
+the [v0.13.3 changelog](https://github.com/kurok/pyimgtag/blob/main/CHANGELOG.md)
+for the fallback path that handles libraries where per-photo
+`person`/`persons` accessors are empty.
 
-## Workflow summary
+Set `PYIMGTAG_USE_PHOTOSCRIPT=1` to use the in-process `photoscript`
+path instead of the default `osascript` subprocess.
+
+## Step 5: Write person keywords
 
 ```bash
-pyimgtag faces scan --input-dir ~/Pictures/exported
+pyimgtag faces apply --write-exif          # modify originals via exiftool
+pyimgtag faces apply --sidecar-only --dry-run    # preview to XMP sidecar
+```
+
+| Flag | Default | Description |
+|---|---|---|
+| `--write-exif` | false | Write keywords to image EXIF |
+| `--sidecar-only` | false | Write to XMP sidecar instead of modifying the original |
+| `--dry-run` | false | Preview without writing |
+| `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress database |
+
+## End-to-end workflow
+
+```bash
+pyimgtag faces scan --photos-library ~/Pictures/Photos\ Library.photoslibrary
 pyimgtag faces cluster
-pyimgtag faces review
+pyimgtag faces import-photos      # macOS, optional — names clusters from Photos
+pyimgtag faces review             # or `pyimgtag faces ui` for the web UI
 pyimgtag faces apply --write-exif
 ```

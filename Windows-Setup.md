@@ -58,8 +58,10 @@ pyimgtag run --input-dir "C:\Users\Me\Pictures\exported" --output-json results.j
 
 ### Score photo quality
 ```powershell
-pyimgtag judge --input-dir "C:\Users\Me\Pictures\exported" --min-score 3.5
+pyimgtag judge --input-dir "C:\Users\Me\Pictures\exported" --min-score 7
 ```
+
+The judge scale is integer 1–10 (see [Scoring Photos](Scoring-Photos)).
 
 ### Check processing status
 ```powershell
