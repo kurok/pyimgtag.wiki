@@ -232,7 +232,7 @@ flowchart LR
     R -.re-run DBSCAN.-> DB
     U -.FastAPI on faces_review_server.-> DB
     I -.read Apple Photos persons.-> DB
-    L -.set persons.label.-> DB
+    L -.set person label.-> DB
 ```
 
 **Key files:** `commands/faces.py`, `face_detection.py`, `face_embedding.py`, `face_clustering.py`, `face_thumb.py`, `photos_faces_importer.py`, `faces_review_server.py`.
