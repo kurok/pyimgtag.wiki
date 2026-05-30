@@ -26,8 +26,9 @@ flowchart TD
     C -- status --> S[cmd_status]
     C -- reprocess --> RP[cmd_reprocess]
     C -- cleanup --> CL[cmd_cleanup]
+    C -- cleanup-drift --> CD[cmd_cleanup_drift]
     C -- none --> H[print_help and exit 1]
-    R & J & Q & T & V & F & P & S & RP & CL --> X[exit_code]
+    R & J & Q & T & V & F & P & S & RP & CL & CD --> X[exit_code]
     X --> END([process exit])
 ```
 
@@ -35,7 +36,7 @@ flowchart TD
 
 ## Use Case 1 — `pyimgtag run` (tag images)
 
-The workhorse path. Scan a source, dedup, tag each image with Ollama, geocode any GPS, persist in the progress DB, optionally write back to Apple Photos.
+The workhorse path. Scan a source, dedup, tag each image with the chosen backend, geocode any GPS, persist in the progress DB, optionally write back to Apple Photos or EXIF.
 
 ```mermaid
 flowchart TD
@@ -46,72 +47,79 @@ flowchart TD
     D --> E{--dedup?}
     E -- yes --> E1[compute_phash + find_duplicate_groups]
     E -- no --> F
-    E1 --> F[init OllamaClient + Geocoder + ProgressDB]
+    E1 --> F[init backend client + Geocoder + ProgressDB]
     F --> G{resume mode?}
     G -- threaded --> H[partition into cached_files + fresh_files]
     G -- sequential --> H2[iterate files in order]
     G -- off --> H2
-    H --> I1[worker thread: hydrate from DB]
-    H --> I2[main thread: send fresh to Ollama]
-    H2 --> I3[per file: Ollama tag + EXIF read + geocode]
+    H --> I1[worker thread: hydrate cached results from DB]
+    H --> I2[main thread: send fresh files to backend]
+    H2 --> I3[per file: backend tag + EXIF read + geocode]
     I1 --> J[finalize_result]
     I2 --> J
     I3 --> J
-    J --> K[ProgressDB.mark_done / save]
-    K --> L{--write-back and macOS?}
+    J --> K[ProgressDB.mark_done]
+    K --> L{--write-back and macOS and photos-library?}
     L -- yes --> M[applescript_writer.write_to_photos]
     L -- no --> N
-    M --> N[update session counters]
-    N --> O{more files?}
-    O -- yes --> H2
-    O -- no --> P[output_writer.write_json / write_csv / jsonl]
-    P --> Q[print stats summary]
-    Q --> Z2([exit 0])
+    M --> N{--write-exif or --sidecar-only?}
+    N -- sidecar-only --> N1[exif_writer.write_xmp_sidecar]
+    N -- write-exif --> N2[exif_writer.write_exif_description or fallback sidecar]
+    N -- no --> O
+    N1 & N2 --> O[update session counters]
+    O --> P{more files?}
+    P -- yes --> H2
+    P -- no --> Q[output_writer.write_json / write_csv / jsonl]
+    Q --> R[print stats summary]
+    R --> Z2([exit 0])
 ```
 
-**Key files:** `commands/run.py`, `scanner.py`, `dedup.py`, `ollama_client.py`, `exif_reader.py`, `geocoder.py`, `progress_db.py`, `applescript_writer.py`, `output_writer.py`.
+**Backend selection:** `--backend ollama` (default) uses a local or remote Ollama server; `--backend anthropic`, `openai`, or `gemini` routes through the respective hosted API and requires an API key.
+
+**Key files:** `commands/run.py`, `scanner.py`, `dedup.py`, `ollama_client.py`, `cloud_clients.py`, `exif_reader.py`, `exif_writer.py`, `geocoder.py`, `progress_db.py`, `applescript_writer.py`, `output_writer.py`.
 
 ---
 
 ## Use Case 2 — `pyimgtag judge` (rate photo quality)
 
-Send each image to Ollama with the photo-judge rubric, parse the integer 1–10 scores, compute the weighted aggregate, persist to the `judge_scores` table, optionally write a `score:N` keyword back to Apple Photos.
+Send each image to the chosen backend with the photo-judge rubric, parse the 1–10 scores across 13 criteria, compute the weighted aggregate, persist to the `judge_scores` table, optionally write a `score:N` keyword back to Apple Photos.
 
 ```mermaid
 flowchart TD
-    A([pyimgtag judge]) --> B[check_ollama]
-    B --> C{Ollama up?}
-    C -- no --> Z1([exit 1])
-    C -- yes --> D[scan source]
+    A([pyimgtag judge]) --> BA{--backend?}
+    BA -- ollama --> B1[check_ollama reachability]
+    B1 --> B2{Ollama up?}
+    B2 -- no --> Z1([exit 1])
+    B2 -- yes --> D
+    BA -- anthropic/openai/gemini --> D[scan source]
     D --> E{any files?}
     E -- no --> Z2([exit 0 + No images])
     E -- yes --> F[--limit clamp]
-    F --> G[OllamaClient.judge_image]
-    G --> H[_parse_judge_response]
-    H --> I{valid JSON with 13 criteria?}
-    I -- no --> X[skip and increment judge_failed]
-    I -- yes --> K[clamp each value to int 1..10]
-    K --> L[compute_scores - rounded weighted average]
-    L --> M{score >= --min-score?}
-    M -- no --> X2[skip and increment skipped_min_score]
-    M -- yes --> N[append to results]
-    N --> O{db given?}
-    O -- yes --> P[ProgressDB.save_judge_result]
-    O -- no --> Q
-    P --> Q{--write-back and photos library?}
-    Q -- yes --> R[write keyword score:N]
+    F --> G[start_dashboard_for if --web]
+    G --> H[for each file]
+    H --> SI{--skip-judged and row in DB?}
+    SI -- yes --> H
+    SI -- no --> K[backend.judge_image]
+    K --> L{valid scores returned?}
+    L -- no --> X[increment judge_failed, next file]
+    X --> H
+    L -- yes --> M[compute_scores: weighted / core / visible]
+    M --> N{score >= --min-score?}
+    N -- no --> H
+    N -- yes --> O[append to results + ProgressDB.save_judge_result]
+    O --> Q{--write-back and photos-library?}
+    Q -- yes --> R[applescript_writer: write keyword score:N]
     Q -- no --> S
     R --> S[print brief or verbose line]
-    S --> T{more files?}
-    T -- yes --> G
-    T -- no --> U[--sort-by score or name]
-    U --> V{--output-json?}
+    S --> H
+    H -- done --> T[--sort-by score or name]
+    T --> V{--output-json?}
     V -- yes --> W[write JSON list]
     V -- no --> Z3([exit 0])
     W --> Z3
 ```
 
-**Key files:** `commands/judge.py`, `ollama_client.py` (`judge_image`, `_parse_judge_response`), `judge_scorer.py`, `progress_db.py` (`save_judge_result`), `applescript_writer.py`.
+**Key files:** `commands/judge.py`, `ollama_client.py`, `cloud_clients.py`, `judge_scorer.py`, `progress_db.py` (`save_judge_result`), `applescript_writer.py`.
 
 ---
 
@@ -147,31 +155,31 @@ flowchart TD
 
 ---
 
-## Use Case 4 — `pyimgtag query` (search by tag/score/cleanup)
+## Use Case 4 — `pyimgtag query` (search by tag/cleanup/scene/location)
 
-Filter the progress DB by combinations of tag, cleanup class, score range, or scene category and emit a list to stdout or JSON.
+Filter the progress DB by combinations of tag, has-text flag, cleanup class, scene category, city, country, or status and emit results to stdout, paths, or JSON.
 
 ```mermaid
 flowchart TD
     A([pyimgtag query]) --> B[ProgressDB open]
-    B --> C[parse filter args: tag, cleanup, min/max score, scene, ...]
-    C --> D[ProgressDB.search_images]
+    B --> C[resolve filters: tag, has_text, cleanup, scene_category, city, country, status, limit]
+    C --> D[ProgressDB.query_images]
     D --> E{any matches?}
     E -- no --> Z1([print: 0 results, exit 0])
-    E -- yes --> F{--output-json?}
-    F -- yes --> G[json.dumps + write]
-    F -- no --> H[print one line per row]
-    G --> Z2([exit 0])
-    H --> Z2
+    E -- yes --> F{--format?}
+    F -- paths --> G[print file_path per row]
+    F -- json --> H[json.dumps + print]
+    F -- table --> I[print aligned PATH / TAGS / CATEGORY / CLEANUP table]
+    G & H & I --> Z2([exit 0])
 ```
 
-**Key files:** `commands/query.py`, `progress_db.py` (search helpers).
+**Key files:** `commands/query.py`, `progress_db.py` (`query_images`).
 
 ---
 
 ## Use Case 5 — `pyimgtag tags list/rename/delete/merge`
 
-Tag management across the progress DB. All operations honour `--dry-run` to preview impact.
+Tag management across the progress DB. All write operations honour `--dry-run` to preview impact.
 
 ```mermaid
 flowchart TD
@@ -198,44 +206,45 @@ flowchart TD
 
 ## Use Case 6 — `pyimgtag faces`
 
-Detect, embed, cluster, review, or import faces. Each `faces` sub-action is a discrete pipeline; the diagram below is for the canonical `faces scan` happy path.
+Detect, embed, cluster, review, apply, or import faces. Each `faces` sub-action is a discrete pipeline; the diagram below covers the canonical `faces scan` happy path.
 
 ```mermaid
 flowchart TD
     A([pyimgtag faces scan]) --> B[_check_face_recognition]
     B --> C{installed?}
-    C -- no --> Z1([exit 1: install [face]])
-    C -- yes --> D[scan_directory]
+    C -- no --> Z1([exit 1: install pyimgtag face])
+    C -- yes --> D[scan_directory or scan_photos_library]
     D --> E[ProgressDB open]
-    E --> F[for each image]
-    F --> G[face_detection.detect_faces]
-    G --> H{any faces?}
+    E --> BG[start background cluster thread every 30 s]
+    BG --> F[for each image]
+    F --> G[face_embedding.scan_and_store]
+    G --> H{faces found?}
     H -- no --> F2[next image]
-    H -- yes --> I[face_embedding.compute_embeddings]
-    I --> J[insert face rows with embedding blob]
-    J --> F
-    F --> K[after all files: face_clustering.cluster_unassigned]
-    K --> L[update faces.person_id and persons table]
-    L --> Z2([exit 0])
+    H -- yes --> I[insert face rows with embedding blob]
+    I --> F
+    F -- done --> J[stop cluster thread + final recluster_auto pass]
+    J --> Z2([exit 0])
 ```
 
-Sub-actions:
+All six sub-actions and their DB targets:
 
 ```mermaid
 flowchart LR
     A([faces]) --> S[scan]
-    A --> R[recluster]
-    A --> U[ui]
-    A --> I[import-photos]
-    A --> L[label]
-    S -.scan + cluster.-> DB[(faces table)]
-    R -.re-run DBSCAN.-> DB
-    U -.FastAPI on faces_review_server.-> DB
-    I -.read Apple Photos persons.-> DB
-    L -.set person label.-> DB
+    A --> CL[cluster]
+    A --> RV[review]
+    A --> AP[apply]
+    A --> IP[import-photos]
+    A --> UI[ui]
+    S -.detect + embed.-> DB[(faces / persons table)]
+    CL -.DBSCAN recluster.-> DB
+    RV -.read persons + face counts.-> DB
+    AP -.write person:label keywords to EXIF/XMP.-> DB
+    IP -.read Apple Photos named persons.-> DB
+    UI -.FastAPI face management web UI.-> DB
 ```
 
-**Key files:** `commands/faces.py`, `face_detection.py`, `face_embedding.py`, `face_clustering.py`, `face_thumb.py`, `photos_faces_importer.py`, `faces_review_server.py`.
+**Key files:** `commands/faces.py`, `face_detection.py`, `face_embedding.py`, `face_clustering.py`, `face_thumb.py`, `photos_faces_importer.py`, `webapp/routes_faces.py`.
 
 ---
 
@@ -264,23 +273,40 @@ flowchart TD
 
 ---
 
-## Use Case 8 — `pyimgtag status` and `reprocess`
+## Use Case 8 — `pyimgtag status`, `reprocess`, `cleanup`, `cleanup-drift`
 
-Both read or rewrite the progress DB without touching Ollama.
+These four subcommands read or rewrite the progress DB without invoking any model backend.
 
 ```mermaid
 flowchart TD
     A1([pyimgtag status]) --> S1[ProgressDB.get_stats]
-    S1 --> S2[print: total / ok / error / skipped / dedup / scored]
+    S1 --> S2[print: total / ok / error / pending + pct complete]
     S2 --> SE([exit 0])
 
-    A2([pyimgtag reprocess]) --> R1[parse filters: --status, --before, --after, ...]
-    R1 --> R2[ProgressDB.delete_rows matching filter]
-    R2 --> R3[print N rows removed - next run will retag]
-    R3 --> RE([exit 0])
+    A2([pyimgtag reprocess]) --> R1{--status filter?}
+    R1 -- yes --> R2[ProgressDB.reset_by_status]
+    R1 -- no --> R3[ProgressDB.reset_all]
+    R2 & R3 --> R4[print N entries reset for reprocessing]
+    R4 --> RE([exit 0])
+
+    A3([pyimgtag cleanup]) --> CL1[ProgressDB.get_cleanup_candidates]
+    CL1 --> CL2{--include-review?}
+    CL2 -- yes --> CL3[include delete + review rows]
+    CL2 -- no --> CL4[include delete rows only]
+    CL3 & CL4 --> CL5[print path / cleanup_class / city / date / tags per row]
+    CL5 --> CLE([exit 0])
+
+    A4([pyimgtag cleanup-drift]) --> CD1[cleanup_drift.scan_drift]
+    CD1 --> CD2[check disk + optional Photos.app probe]
+    CD2 --> CD3[print sample of dead paths]
+    CD3 --> CD4{--prune?}
+    CD4 -- yes --> CD5[prune_drift: DELETE dead rows]
+    CD4 -- no --> CD6[dry-run: report counts only]
+    CD5 & CD6 --> CD7[print summary: N rows · K missing · L deleted/would delete]
+    CD7 --> CDE([exit 0])
 ```
 
-**Key files:** `commands/db.py`, `progress_db.py`.
+**Key files:** `commands/db.py`, `commands/cleanup_drift.py`, `cleanup_drift.py`, `progress_db.py`.
 
 ---
 
@@ -310,18 +336,18 @@ sequenceDiagram
 
 ## Cross-Cutting: Optional Dashboard
 
-When `--web` is set on `run` or `judge`, a tiny in-process FastAPI server is started in a background thread so the user can watch progress, pause/resume, or stop the run from a browser.
+When `--web` is set on `run`, `judge`, or `faces scan`, a tiny in-process FastAPI server is started in a background thread so the user can watch progress, pause/resume, or stop the run from a browser.
 
 ```mermaid
 sequenceDiagram
-    participant CLI as run/judge
+    participant CLI as run/judge/faces scan
     participant Boot as start_dashboard_for
-    participant Srv as ServerThread (uvicorn)
+    participant Srv as DashboardServer (uvicorn)
     participant Sess as RunSession
-    CLI->>Boot: start_dashboard_for(args)
-    Boot->>Sess: RunSession(command, run_id)
-    Boot->>Srv: ServerThread(host, port, app)
-    Srv-->>Boot: started Event set
+    CLI->>Boot: start_dashboard_for(args, command)
+    Boot->>Sess: RunSession(command)
+    Boot->>Srv: DashboardServer(app, host, port)
+    Srv-->>Boot: started (ready event set)
     Boot-->>CLI: (session, dashboard)
     loop per image
         CLI->>Sess: wait_if_paused()
@@ -340,7 +366,7 @@ sequenceDiagram
 
 - **Rounded boxes** are entry / exit states.
 - **Diamonds** are decisions; outgoing edges are labelled with the condition.
-- **Solid edges** show the happy path; **dashed edges** in the faces sub-actions diagram show that each sub-action ultimately reads or writes the same `faces` table.
+- **Solid edges** show the happy path; **dashed edges** in the faces sub-actions diagram show that each sub-action ultimately reads or writes the same `faces` / `persons` table.
 - **Sequence diagrams** show ordered interactions across components rather than a single flow.
 
 If a diagram drifts from the code (e.g. a new flag appears or an edge reorders), update it here — these pages are the contract for what each subcommand promises to do.
