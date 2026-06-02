@@ -35,6 +35,7 @@ For a visual walkthrough of every subcommand's algorithm, see **[Use-Case Diagra
 | Apple Photos scanning | ✅ | ❌ | ❌ |
 | Apple Photos write-back | ✅ | ❌ | ❌ |
 | Face management (detect / cluster / apply) | ✅ | ✅ | ✅ |
-| Apple Photos faces import | ✅ | ❌ | ❌ |
+| Parallel face scan (`--jobs`) | ✅ | ✅ | ✅ |
+| Face naming: Apple Photos import / reference images / screen OCR | ✅ all three | ✅ references only | ✅ references only |
 | RAW support (rawpy) | ✅ | ✅ | ✅ |
 | Local webapp (Dashboard / Review / Faces / Tags / Query / Judge / Edit / About) | ✅ | ✅ | ✅ |

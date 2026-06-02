@@ -1,9 +1,10 @@
 # Face Recognition
 
-Detect faces, cluster them into person groups, name the clusters (manually
-or by importing from Apple Photos), and write person keywords to image
-metadata. macOS-only for the Apple Photos import path; the rest works
-cross-platform if you can install `face_recognition`.
+Detect faces, cluster them into person groups, name the clusters (manually,
+from the Apple Photos library, from labeled reference images, or by OCR of a
+People-view screenshot), and write person keywords to image metadata. The
+Apple Photos paths are macOS-only; the rest works cross-platform if you can
+install `face_recognition`.
 
 → Example script: [`08_faces_workflow.sh`](https://github.com/kurok/pyimgtag/blob/main/examples/08_faces_workflow.sh)
 
@@ -38,10 +39,12 @@ The `[face]` and `[all]` extras pin `setuptools>=68.0,<81` automatically.
 ## The `pyimgtag faces` family
 
 ```
-pyimgtag faces {scan,cluster,review,apply,import-photos,ui}
+pyimgtag faces {scan,cluster,review,apply,import-photos,match-references,capture-names,ui}
 ```
 
-A typical workflow chains six sub-subcommands.
+A typical workflow chains a handful of sub-subcommands: scan → cluster →
+**name** (any of `import-photos` / `match-references` / `capture-names`, or the
+`ui`) → apply.
 
 ## Step 1: Scan for faces
 
@@ -49,16 +52,27 @@ A typical workflow chains six sub-subcommands.
 pyimgtag faces scan --input-dir ~/Pictures/exported
 # or
 pyimgtag faces scan --photos-library ~/Pictures/Photos\ Library.photoslibrary
+
+# Faster on multi-core machines — fan detection + embedding across processes:
+pyimgtag faces scan --photos-library ~/Pictures/Photos\ Library.photoslibrary \
+  --quality accurate -j 8        # -j 0 = one worker per CPU core
 ```
 
 | Flag | Default | Description |
 |---|---|---|
-| `--detection-model hog\|cnn` | `hog` | `hog` = fast CPU; `cnn` = accurate GPU |
+| `--quality fast\|balanced\|accurate` | `balanced` | Preset bundling model/upsample/jitter. `accurate` jitters each face 10× (slow) |
+| `--jobs N`, `-j N` | `1` | Worker processes for detection+embedding. `0` = one per CPU core; `1` = serial. The main process does all DB writes (single writer) |
+| `--detection-model hog\|cnn` | preset | `hog` = fast CPU; `cnn` = accurate GPU (overrides the preset) |
+| `--upsample N` / `--num-jitters N` / `--min-face-size N` | preset | Granular overrides for the preset |
 | `--max-dim N` | `1280` | Max image dimension for detection |
 | `--extensions EXT,...` | inherited | File types |
 | `--limit N` | unlimited | Cap images scanned |
 | `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress database |
 | `--web` / `--no-web` / `--web-host` / `--web-port` / `--no-browser` | — | Live dashboard knobs (default port `8770`) |
+
+> Already-scanned images are skipped, so a re-run resumes where it left off.
+> Combine `--quality accurate` with `-j N` on a large library — the 10× jitter
+> is the slow part and parallelizes near-linearly across cores.
 
 > Older releases used `--model` for the detection model; from v0.13.x
 > onwards the flag is `--detection-model` so it doesn't collide with
@@ -87,21 +101,61 @@ pyimgtag faces ui         # interactive UI on http://127.0.0.1:8766
 focus — rename clusters, merge, delete, and inspect representative
 thumbnails. `--host`, `--port`, `--db` available.
 
-## Step 4 (optional): Import named persons from Apple Photos
+## Step 4 (optional): Name the clusters
+
+Turn `Person 7` into real names. Three options — all conservative (they leave
+trusted/named people untouched) and share the same embedding matcher. Pick the
+one that fits your library:
+
+### a) From the Apple Photos library — `import-photos`
 
 ```bash
-pyimgtag faces import-photos
+pyimgtag faces import-photos          # system default library; --library to point elsewhere
 ```
 
-Reads named persons from the macOS Apple Photos library (system default
-library by default; pass `--photos-library` to point at another). This
-uses a bulk AppleScript walk over Photos' `people` collection — see
-the [v0.13.3 changelog](https://github.com/kurok/pyimgtag/blob/main/CHANGELOG.md)
-for the fallback path that handles libraries where per-photo
-`person`/`persons` accessors are empty.
+With the `[photos-db]` extra (`pip install 'pyimgtag[photos-db]'`) it reads each
+person's exact name and photo UUIDs straight from the Photos library database
+via **osxphotos** — names come through verbatim (Cyrillic etc.) and it works
+even on Photos builds where AppleScript can't enumerate people (the `-2741`
+"Expected class name" error that returned 0 people). AppleScript / `photoscript`
+remain as fallbacks; set `PYIMGTAG_USE_PHOTOSCRIPT=1` to prefer the in-process
+photoscript path.
 
-Set `PYIMGTAG_USE_PHOTOSCRIPT=1` to use the in-process `photoscript`
-path instead of the default `osascript` subprocess.
+### b) From labeled reference images — `match-references`
+
+```bash
+pyimgtag faces match-references ~/faces/refs            # dry-run preview
+pyimgtag faces match-references ~/faces/refs --apply    # write the names
+```
+
+Drop one labeled image (or a sub-folder of images) per person into the folder
+(`Alice.jpg` or `Alice/01.jpg`); each cluster is matched to the nearest
+reference by face embedding. `--threshold` tunes strictness. Cross-platform
+(needs `[face]`).
+
+### c) From a People-view screenshot (screen OCR) — `capture-names`
+
+```bash
+# Open Apple Photos → People, then capture + OCR it live:
+pyimgtag faces capture-names --live --apply
+
+# ...or process a screenshot you already have, with language hints:
+pyimgtag faces capture-names --screenshot ~/Desktop/people.png \
+  --languages ru-RU,en-US --apply
+```
+
+Detects + embeds the face under each People tile, reads the caption beneath it
+with Apple's **Vision OCR**, and applies the recognized name to the matching
+cluster. macOS-only; install with `pip install 'pyimgtag[ocr]'`. Dry-run by
+default (`--apply` to write); `--threshold` tunes match strictness;
+`--languages` steers OCR for non-Latin names (verified: Cyrillic reads
+verbatim); `--save-screenshot PATH` keeps a `--live` capture.
+
+| Naming command | Reads names from | Extra |
+|---|---|---|
+| `import-photos` | Apple Photos library DB (osxphotos) | `[photos-db]`, macOS |
+| `match-references <dir>` | labeled image folder | `[face]` |
+| `capture-names` | OCR of a People-grid screenshot | `[ocr]` + `[face]`, macOS |
 
 ## Step 5: Write person keywords
 
@@ -120,9 +174,9 @@ pyimgtag faces apply --sidecar-only --dry-run    # preview to XMP sidecar
 ## End-to-end workflow
 
 ```bash
-pyimgtag faces scan --photos-library ~/Pictures/Photos\ Library.photoslibrary
+pyimgtag faces scan --photos-library ~/Pictures/Photos\ Library.photoslibrary -j 8
 pyimgtag faces cluster
-pyimgtag faces import-photos      # macOS, optional — names clusters from Photos
+pyimgtag faces import-photos      # name clusters — or match-references <dir> / capture-names --live
 pyimgtag faces review             # or `pyimgtag faces ui` for the web UI
 pyimgtag faces apply --write-exif
 ```

@@ -149,7 +149,7 @@ Boots the unified webapp on the review port. Same UI surface as
 ## `pyimgtag faces`
 
 ```
-pyimgtag faces {scan,cluster,review,apply,import-photos,ui}
+pyimgtag faces {scan,cluster,review,apply,import-photos,match-references,capture-names,ui}
 ```
 
 ### `pyimgtag faces scan`
@@ -158,8 +158,11 @@ pyimgtag faces {scan,cluster,review,apply,import-photos,ui}
 |---|---|---|
 | `--input-dir PATH` *or* `--photos-library PATH` | required | Source (one of the two) |
 | `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress database |
+| `--quality fast\|balanced\|accurate` | `balanced` | Preset bundling model/upsample/jitter (`accurate` jitters 10×) |
+| `--jobs N`, `-j N` | `1` | Worker processes for detection+embedding (`0` = one per CPU core; `1` = serial). Main process does all DB writes |
 | `--max-dim N` | `1280` | Max image dimension for face detection |
-| `--detection-model hog\|cnn` | `hog` | Detection backend (`hog` = fast CPU, `cnn` = accurate GPU) |
+| `--detection-model hog\|cnn` | preset | Detection backend (`hog` = fast CPU, `cnn` = accurate GPU); overrides preset |
+| `--upsample N` / `--num-jitters N` / `--min-face-size N` | preset | Granular overrides for the preset |
 | `--extensions EXT,...` | inherited | Comma-separated extensions |
 | `--limit N` | unlimited | Max images to scan |
 | `--web` / `--no-web` / `--web-host` / `--web-port` / `--no-browser` | — | Dashboard knobs (default port `8770`) |
@@ -187,9 +190,39 @@ CLI-only. Lists detected persons and face counts. Takes only `--db`.
 
 ### `pyimgtag faces import-photos`
 
-Imports named persons from the Apple Photos library (macOS only). Set
-`PYIMGTAG_USE_PHOTOSCRIPT=1` to use the in-process `photoscript` path
-instead of the default `osascript` subprocess.
+Imports named persons from the Apple Photos library (macOS only). Prefers the
+osxphotos library-DB reader (`[photos-db]` extra); falls back to AppleScript /
+photoscript. `--library PATH` points at a non-default library. Set
+`PYIMGTAG_USE_PHOTOSCRIPT=1` to use the in-process `photoscript` path instead of
+the default `osascript` subprocess.
+
+### `pyimgtag faces match-references`
+
+Names auto clusters from a folder of labeled reference images (`Alice.jpg` or
+`Alice/01.jpg`). `[face]` extra; cross-platform.
+
+| Flag | Default | Description |
+|---|---|---|
+| `reference_dir` (positional) | required | Folder of labeled face images |
+| `--threshold FLOAT` | `0.5` | Max embedding distance for a match (lower = stricter) |
+| `--apply` | false | Write the names (otherwise preview only) |
+| `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress database |
+
+### `pyimgtag faces capture-names`
+
+Names auto clusters by OCR'ing a screenshot of the Apple Photos People grid
+(macOS; `[ocr]` + `[face]` extras). `--screenshot` and `--live` are mutually
+exclusive and one is required.
+
+| Flag | Default | Description |
+|---|---|---|
+| `--screenshot PATH` | — | Process an existing People-grid screenshot |
+| `--live` | — | Capture the Apple Photos window now (open the People album first) |
+| `--save-screenshot PATH` | — | With `--live`, also keep the capture at this path |
+| `--languages CODES` | — | Comma-separated Vision OCR language hints, e.g. `ru-RU,en-US` |
+| `--threshold FLOAT` | `0.5` | Max embedding distance for a match (lower = stricter) |
+| `--apply` | false | Write the names (otherwise preview only) |
+| `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress database |
 
 ### `pyimgtag faces ui`
 
