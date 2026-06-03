@@ -151,6 +151,14 @@ default (`--apply` to write); `--threshold` tunes match strictness;
 `--languages` steers OCR for non-Latin names (verified: Cyrillic reads
 verbatim); `--save-screenshot PATH` keeps a `--live` capture.
 
+> **`--live` needs Screen Recording permission.** Any programmatic window
+> capture does — grant it to your terminal under *System Settings → Privacy &
+> Security → Screen Recording*, then retry. `--live` captures the Photos window
+> by its window id, so it works even when the window is on a secondary display
+> (at negative coordinates). If you'd rather not grant the permission, take the
+> screenshot yourself (Cmd-Shift-4 → Space → click the Photos window) and pass
+> `--screenshot PATH` — no permission required.
+
 | Naming command | Reads names from | Extra |
 |---|---|---|
 | `import-photos` | Apple Photos library DB (osxphotos) | `[photos-db]`, macOS |
