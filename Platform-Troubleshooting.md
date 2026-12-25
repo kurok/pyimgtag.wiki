@@ -50,8 +50,8 @@ System Settings → Privacy & Security → Full Disk Access → add Terminal or 
 
 ### `--write-back` not working
 - Verify macOS: `python3 -c "import sys; print(sys.platform)"`  (must be `darwin`)
-- Check photoscript is installed: `pip install photoscript`
-- Ensure Photos app is running
+- By default `--write-back` uses AppleScript via `osascript` (no extra install needed); only install `photoscript` if you opt in with `PYIMGTAG_USE_PHOTOSCRIPT=1`
+- Ensure Photos app is running and your terminal has Automation permission for Photos
 
 ### Apple Silicon vs Intel
 Both architectures are supported. Ollama automatically uses:

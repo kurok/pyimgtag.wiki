@@ -10,36 +10,30 @@ install `face_recognition`.
 
 ## Prerequisites
 
-`face_recognition` needs a companion package, `face_recognition_models`,
-which only lives on git — it was never published to PyPI. **You always
-need to install it as a separate step**, regardless of whether you got
-pyimgtag from PyPI or source: PyPI rejects packages whose metadata
-declares direct-URL dependencies.
-
 ```bash
-pip install 'pyimgtag[face]'      # or .[all]; models package NOT included
-python -m pip install \
-    "face_recognition_models @ git+https://github.com/ageitgey/face_recognition_models"
+pip install 'pyimgtag[face]'      # or 'pyimgtag[all]'
 ```
 
-If `pyimgtag faces scan` exits with a "Please install
-`face_recognition_models`" message and no traceback, you skipped that
-second command.
+`face_recognition` requires dlib `.dat` model files (`face_recognition_models`,
+which was never published to PyPI). **`pyimgtag` downloads those four files
+automatically on first use** to `~/.cache/pyimgtag/face_models/` (~130 MB,
+one-time) — no separate `git+https://...` install is needed.
 
-If `pip show face_recognition_models` says it's installed but pyimgtag
-still complains, the likely culprit is a missing `pkg_resources` —
-setuptools 81 removed it. Pin below 81:
+For air-gapped or shared-cache installs, pre-place the `.dat` files and point
+`PYIMGTAG_FACE_MODEL_DIR` at that directory:
 
 ```bash
-python -m pip install 'setuptools<81'
+export PYIMGTAG_FACE_MODEL_DIR=/path/to/face_models
 ```
 
-The `[face]` and `[all]` extras pin `setuptools>=68.0,<81` automatically.
+On Linux and Windows, installing `face-recognition` compiles `dlib` from
+source, so install CMake and a C++ compiler first (`build-essential cmake` on
+Debian/Ubuntu; CMake + Visual Studio C++ Build Tools on Windows).
 
 ## The `pyimgtag faces` family
 
 ```
-pyimgtag faces {scan,cluster,review,apply,import-photos,match-references,capture-names,ui}
+pyimgtag faces {scan,cluster,review,apply,import-photos,match-references,capture-names,ui,reset,reset-untrusted,recluster}
 ```
 
 A typical workflow chains a handful of sub-subcommands: scan → cluster →
@@ -65,7 +59,7 @@ pyimgtag faces scan --photos-library ~/Pictures/Photos\ Library.photoslibrary \
 | `--detection-model hog\|cnn` | preset | `hog` = fast CPU; `cnn` = accurate GPU (overrides the preset) |
 | `--upsample N` / `--num-jitters N` / `--min-face-size N` | preset | Granular overrides for the preset |
 | `--max-dim N` | `1280` | Max image dimension for detection |
-| `--extensions EXT,...` | inherited | File types |
+| `--extensions EXT,...` | `jpg,jpeg,heic,png` | File types to scan for faces |
 | `--limit N` | unlimited | Cap images scanned |
 | `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress database |
 | `--web` / `--no-web` / `--web-host` / `--web-port` / `--no-browser` | — | Live dashboard knobs (default port `8770`) |
@@ -93,13 +87,13 @@ pyimgtag faces cluster --eps 0.5 --min-samples 2
 ## Step 3: Review detected persons
 
 ```bash
-pyimgtag faces review     # CLI listing
-pyimgtag faces ui         # interactive UI on http://127.0.0.1:8766
+pyimgtag faces review                 # CLI listing (--format table|json)
+pyimgtag faces ui                     # interactive UI on http://127.0.0.1:8766
 ```
 
 `pyimgtag faces ui` boots the unified webapp with the Faces page in
 focus — rename clusters, merge, delete, and inspect representative
-thumbnails. `--host`, `--port`, `--db` available.
+thumbnails. `--host`, `--port`, `--no-browser`, and `--db` are available.
 
 ## Step 4 (optional): Name the clusters
 
@@ -176,8 +170,9 @@ pyimgtag faces apply --sidecar-only --dry-run    # preview to XMP sidecar
 |---|---|---|
 | `--write-exif` | false | Write keywords to image EXIF |
 | `--sidecar-only` | false | Write to XMP sidecar instead of modifying the original |
+| `--hierarchical-keywords` | false | Also write `People|<name>` hierarchical XMP keywords for Lightroom / digiKam |
 | `--dry-run` | false | Preview without writing |
-| `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress database |
+| `--db PATH` | `$PYIMGTAG_DB` or `~/.cache/pyimgtag/progress.db` | Progress database |
 
 ## End-to-end workflow
 

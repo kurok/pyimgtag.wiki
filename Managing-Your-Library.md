@@ -16,7 +16,7 @@ pyimgtag cleanup
 ```
 Cleanup candidates (delete): 1
 
-  [delete]  /Users/yuriyr/work/pyimgtag/.worktrees/docs-wiki-guide/examples/fixtures/mountain_hike.jpg  | 2026-04-16  | tags: screenshot, text, blurry
+  [delete]  /Users/you/Pictures/exported/blurry_screenshot.jpg  | (no date)  | tags: screenshot, text, blurry
 ```
 
 ```bash
@@ -28,11 +28,14 @@ pyimgtag cleanup --include-review
 ```
 Cleanup candidates (delete + review): 2
 
-  [delete]  /Users/yuriyr/work/pyimgtag/.worktrees/docs-wiki-guide/examples/fixtures/mountain_hike.jpg  | 2026-04-16  | tags: screenshot, text, blurry
-  [review]  /Users/yuriyr/work/pyimgtag/.worktrees/docs-wiki-guide/examples/fixtures/sunset_beach.jpg  | 2026-04-16  | tags: office, meeting, laptop, whiteboard
+  [delete]  /Users/you/Pictures/exported/blurry_screenshot.jpg  | (no date)  | tags: screenshot, text, blurry
+  [review]  /Users/you/Pictures/exported/office_meeting.jpg     | (no date)  | tags: office, meeting, laptop, whiteboard
 ```
 
-These are read-only listings. Delete the files manually after inspection.
+These are read-only listings. Delete the files manually after inspection (or
+use `pyimgtag cleanup-drift --prune` to remove DB rows whose backing files were
+deleted, and `pyimgtag dedup scan` / `dedup resolve` to group and quarantine
+duplicate or burst shots).
 
 ## Reprocess: reset and re-tag
 
@@ -50,8 +53,8 @@ Reset 0 entries for reprocessing.
 ```
 
 ```bash
-# Reset everything (full re-tag)
-pyimgtag reprocess
+# Reset everything (full re-tag — requires --yes confirmation)
+pyimgtag reprocess --yes
 pyimgtag run --input-dir ~/Pictures/exported
 ```
 
@@ -168,11 +171,4 @@ pyimgtag tags merge city urban --dry-run
 ```bash
 pyimgtag tags delete screenshot
 pyimgtag tags delete screenshot --dry-run    # preview
-```
-
-### Rename a tag
-
-```bash
-pyimgtag tags rename golden-hour golden_hour
-pyimgtag tags rename golden-hour golden_hour --dry-run
 ```

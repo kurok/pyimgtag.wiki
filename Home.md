@@ -13,7 +13,7 @@ Tag images using a local Gemma model for searchable tags, with optional Apple Ph
 
 ## What is pyimgtag?
 
-pyimgtag analyses images with a vision model and generates 1–5 descriptive tags per photo. It can also score photos against a 13-criterion professional rubric on an integer 1–10 scale (`pyimgtag judge`).
+pyimgtag analyses images with a vision model and generates 1–5 descriptive tags per photo. It can also score photos on an integer 1–10 quality scale with a model-written reason (`pyimgtag judge`).
 
 By default the model runs **on-device** through a locally-running Gemma 4 model via [Ollama](https://ollama.ai), so your photos never leave your computer. Starting in 0.8.0 you can also point pyimgtag at:
 
@@ -39,4 +39,4 @@ For a visual walkthrough of every subcommand's algorithm, see **[Use-Case Diagra
 | Parallel face scan (`--jobs`) | ✅ | ✅ | ✅ |
 | Face naming: Apple Photos import / reference images / screen OCR | ✅ all three | ✅ references only | ✅ references only |
 | RAW support (rawpy) | ✅ | ✅ | ✅ |
-| Local webapp (Dashboard / Review / Faces / Tags / Query / Judge / Edit / About) | ✅ | ✅ | ✅ |
+| Local webapp (Dashboard / Review / Faces / Tags / Query / Search / Events / Judge / Insights / Map / Timeline / Dedup / Edit / About) | ✅ | ✅ | ✅ |

@@ -27,14 +27,14 @@ pyimgtag query --format table
 
 **Real output:**
 ```
-PATH                                                TAGS                                      CATEGORY         CLEANUP 
------------------------------------------------------------------------------------------------------------------------
-wiki-guide/examples/fixtures/blurry_screenshot.jpg  sunset, beach, ocean, waves, golden-hour  outdoor_leisure  keep    
-es/docs-wiki-guide/examples/fixtures/city_walk.jpg  street, architecture, city, people        outdoor_travel   keep    
-/docs-wiki-guide/examples/fixtures/home_dinner.jpg  food, dinner, candles, family             indoor_home      keep    
-ocs-wiki-guide/examples/fixtures/mountain_hike.jpg  screenshot, text, blurry                  other            delete  
-cs-wiki-guide/examples/fixtures/office_meeting.jpg  mountain, hiking, snow, alpine, trail     outdoor_leisure  keep    
-docs-wiki-guide/examples/fixtures/sunset_beach.jpg  office, meeting, laptop, whiteboard       indoor_work      review  
+PATH                                  TAGS                                      CATEGORY         CLEANUP
+--------------------------------------------------------------------------------------------------------
+examples/fixtures/blurry_screenshot.jpg  screenshot, text, blurry               other            delete
+examples/fixtures/city_walk.jpg       street, architecture, city, people        outdoor_travel   keep
+examples/fixtures/home_dinner.jpg     food, dinner, candles, family             indoor_home      keep
+examples/fixtures/mountain_hike.jpg   mountain, hiking, snow, alpine, trail     outdoor_leisure  keep
+examples/fixtures/office_meeting.jpg  office, meeting, laptop, whiteboard       indoor_work      review
+examples/fixtures/sunset_beach.jpg    sunset, beach, ocean, waves, golden-hour  outdoor_leisure  keep
 
 6 image(s) found.
 ```
@@ -46,9 +46,9 @@ pyimgtag query --cleanup delete --format table
 
 **Real output:**
 ```
-PATH                                                TAGS                                      CATEGORY         CLEANUP 
------------------------------------------------------------------------------------------------------------------------
-ocs-wiki-guide/examples/fixtures/mountain_hike.jpg  screenshot, text, blurry                  other            delete  
+PATH                                     TAGS                      CATEGORY  CLEANUP
+------------------------------------------------------------------------------------
+examples/fixtures/blurry_screenshot.jpg  screenshot, text, blurry  other     delete
 
 1 image(s) found.
 ```
@@ -58,10 +58,16 @@ ocs-wiki-guide/examples/fixtures/mountain_hike.jpg  screenshot, text, blurry    
 | Flag | Values | Description |
 |---|---|---|
 | `--tag TAG` | substring | Filter by tag (case-insensitive substring match) |
+| `--include-children` | (flag) | With `--tag` and `--vocabulary`, include descendant tags in the taxonomy |
+| `--vocabulary FILE` | path | Controlled vocabulary file for `--include-children` (env: `PYIMGTAG_VOCABULARY`) |
 | `--scene-category SCENE` | exact match | `indoor_home`, `indoor_work`, `outdoor_leisure`, `outdoor_travel`, `transport`, `other` |
 | `--cleanup CLASS` | exact match | `keep`, `review`, `delete` |
 | `--city CITY` | substring | Filter by `nearest_city` |
 | `--country COUNTRY` | substring | Filter by `nearest_country` |
+| `--bbox S,W,N,E` | coordinates | Restrict to photos whose EXIF GPS lies inside the bounding box |
+| `--year YYYY` / `--month YYYY-MM` | date | Filter by capture year or month |
+| `--type image\|video` | media type | Restrict to still images or video clips |
+| `--event ID` | integer | Restrict to members of one detected event |
 | `--status` | `ok`, `error` | Filter by processing status |
 | `--has-text` | (flag) | Only images with detected text |
 | `--no-text` | (flag) | Only images without text (mutually exclusive with `--has-text`) |
@@ -81,9 +87,10 @@ pyimgtag review
 ```
 
 `pyimgtag review` boots the **same** unified webapp that `pyimgtag run`
-exposes via the live dashboard — Review, Faces, Tags, Query, Judge,
-Edit, About, plus a `/health` JSON probe. It just binds to a different
-default port (`8765` instead of `8770`).
+exposes via the live dashboard — Dashboard (`/`), Review, Faces, Tags, Query,
+Search, Events, Judge, Insights, Map, Timeline, Dedup, Edit, About, plus a
+`/health` JSON probe. It just binds to a different default port (`8765` instead
+of `8770`).
 
 | Flag | Default | Description |
 |---|---|---|

@@ -16,11 +16,13 @@ Every invocation enters `main()`, builds the argparse tree, and routes to one su
 flowchart TD
     A([CLI argv]) --> B[build_parser]
     B --> C{subcommand?}
-    C -- run --> R[cmd_run]
+    C -- run / watch --> R[cmd_run / cmd_watch]
     C -- judge --> J[cmd_judge]
     C -- query --> Q[cmd_query]
-    C -- tags --> T[cmd_tags]
-    C -- review --> V[cmd_review]
+    C -- index / search --> SR[cmd_index / cmd_search]
+    C -- events / export / immich-sync --> EV[cmd_events / cmd_export / cmd_immich_sync]
+    C -- tags / dedup / insights --> T[cmd_tags / cmd_dedup / cmd_insights]
+    C -- review / mcp / prompt --> V[cmd_review / cmd_mcp / cmd_prompt]
     C -- faces --> F[cmd_faces]
     C -- preflight --> P[cmd_preflight]
     C -- status --> S[cmd_status]
@@ -28,7 +30,7 @@ flowchart TD
     C -- cleanup --> CL[cmd_cleanup]
     C -- cleanup-drift --> CD[cmd_cleanup_drift]
     C -- none --> H[print_help and exit 1]
-    R & J & Q & T & V & F & P & S & RP & CL & CD --> X[exit_code]
+    R & J & Q & SR & EV & T & V & F & P & S & RP & CL & CD --> X[exit_code]
     X --> END([process exit])
 ```
 
@@ -82,31 +84,31 @@ flowchart TD
 
 ## Use Case 2 — `pyimgtag judge` (rate photo quality)
 
-Send each image to the chosen backend with the photo-judge rubric, parse the 1–10 scores across 13 criteria, compute the weighted aggregate, persist to the `judge_scores` table, optionally write a `score:N` keyword back to Apple Photos.
+Send each image to the chosen backend with the photo-judge rubric, parse the single integer **1–10** `score` and `reason`, persist to the `judge_scores` table (before `--min-score` filtering so `--skip-judged` won't rescore), and optionally write a `score:N` keyword back to Apple Photos.
 
 ```mermaid
 flowchart TD
     A([pyimgtag judge]) --> BA{--backend?}
-    BA -- ollama --> B1[check_ollama reachability]
-    B1 --> B2{Ollama up?}
+    BA -- ollama --> B1[check_ollama + check_ollama_model]
+    B1 --> B2{Ollama & model ready?}
     B2 -- no --> Z1([exit 1])
     B2 -- yes --> D
-    BA -- anthropic/openai/gemini --> D[scan source]
+    BA -- anthropic/openai/gemini --> D[scan source + optional --include-video]
     D --> E{any files?}
     E -- no --> Z2([exit 0 + No images])
     E -- yes --> F[--limit clamp]
-    F --> G[start_dashboard_for if --web]
-    G --> H[for each file]
+    F --> G[start_dashboard_for unless --no-web]
+    G --> H[for each file / -j workers]
     H --> SI{--skip-judged and row in DB?}
     SI -- yes --> H
     SI -- no --> K[backend.judge_image]
-    K --> L{valid scores returned?}
+    K --> L{valid score returned?}
     L -- no --> X[increment judge_failed, next file]
     X --> H
-    L -- yes --> M[compute_scores: weighted / core / visible]
+    L -- yes --> M[ProgressDB.save_judge_result]
     M --> N{score >= --min-score?}
     N -- no --> H
-    N -- yes --> O[append to results + ProgressDB.save_judge_result]
+    N -- yes --> O[append to results]
     O --> Q{--write-back and photos-library?}
     Q -- yes --> R[applescript_writer: write keyword score:N]
     Q -- no --> S
@@ -115,7 +117,7 @@ flowchart TD
     H -- done --> T[--sort-by score or name]
     T --> V{--output-json?}
     V -- yes --> W[write JSON list]
-    V -- no --> Z3([exit 0])
+    V -- no --> Z3([exit 0 or exit 3 if all calls failed])
     W --> Z3
 ```
 
@@ -132,17 +134,17 @@ flowchart TD
     A([pyimgtag review]) --> B[review_server.serve]
     B --> C[create_unified_app]
     C --> D[ProgressDB open at args.db]
-    D --> E[mount routers: /, /review, /faces, /tags, /query, /judge]
+    D --> E[mount routers: /, /review, /faces, /tags, /query, /search, /events, /judge, /insights, /map, /timeline, /dedup, /edit, /about, /static, /health]
     E --> F[uvicorn.Server.run]
-    F --> G([browser: GET /])
-    G --> H[/index.html via render_review_html/]
-    H --> I[/JS calls GET /api/images and /api/stats/]
+    F --> G([browser: GET /review])
+    G --> H[/review page via Jinja2 review.html/]
+    H --> I[/JS calls GET /review/api/images and /review/api/stats/]
     I --> J[ProgressDB.get_images / get_stats]
     J --> K[render grid with thumbnails]
     K --> L{user action?}
-    L -- removeTag/addTag --> M[PATCH /api/images/tags]
-    L -- setCleanup --> N[PATCH /api/images/cleanup]
-    L -- get thumbnail --> O[GET /thumbnail?path=]
+    L -- removeTag/addTag --> M[PATCH /review/api/images/tags]
+    L -- setCleanup --> N[PATCH /review/api/images/cleanup]
+    L -- get thumbnail --> O[GET /review/thumbnail?path=]
     M --> P[ProgressDB.update_image_tags]
     N --> Q[ProgressDB.update_image_cleanup]
     O --> R{path in DB?}
@@ -226,44 +228,46 @@ flowchart TD
     J --> Z2([exit 0])
 ```
 
-All six sub-actions and their DB targets:
+All `faces` sub-actions (11 total: `scan`, `cluster`, `review`, `apply`, `import-photos`, `match-references`, `capture-names`, `ui`, `reset`, `reset-untrusted`, `recluster`):
 
 ```mermaid
 flowchart LR
     A([faces]) --> S[scan]
-    A --> CL[cluster]
+    A --> CL[cluster / recluster]
     A --> RV[review]
     A --> AP[apply]
-    A --> IP[import-photos]
+    A --> IP[import-photos / match-references / capture-names]
+    A --> RS[reset / reset-untrusted]
     A --> UI[ui]
     S -.detect + embed.-> DB[(faces / persons table)]
-    CL -.DBSCAN recluster.-> DB
+    CL -.DBSCAN cluster.-> DB
     RV -.read persons + face counts.-> DB
-    AP -.write person:label keywords to EXIF/XMP.-> DB
-    IP -.read Apple Photos named persons.-> DB
+    AP -.write person keywords to EXIF/XMP.-> DB
+    IP -.name clusters from Photos / refs / OCR.-> DB
+    RS -.clear face/cluster rows.-> DB
     UI -.FastAPI face management web UI.-> DB
 ```
 
-**Key files:** `commands/faces.py`, `face_detection.py`, `face_embedding.py`, `face_clustering.py`, `face_thumb.py`, `photos_faces_importer.py`, `webapp/routes_faces.py`.
+**Key files:** `commands/faces.py`, `face/detection.py`, `face/embedding.py`, `face/clustering.py`, `face/thumb.py`, `face/ocr.py`, `face/photos_importer.py`, `webapp/routes_faces.py`.
 
 ---
 
 ## Use Case 7 — `pyimgtag preflight`
 
-Single-shot environment check. No DB writes; just verifies that Ollama, the chosen model, optional extras, and Photos access are usable on the current machine.
+Single-shot environment check. No DB writes; verifies Ollama reachability, the chosen model, optional external tools (`exiftool` and `ffmpeg`/`ffprobe` as warnings), and optional source path accessibility.
 
 ```mermaid
 flowchart TD
-    A([pyimgtag preflight]) --> B[check Ollama HTTP]
+    A([pyimgtag preflight]) --> B[check Ollama HTTP /api/tags]
     B --> C{reachable?}
-    C -- no --> X1[print: Ollama down]
-    C -- yes --> D[list models]
+    C -- no --> X1[FAIL: Ollama unreachable]
+    C -- yes --> D[check_ollama_model]
     D --> E{--model present?}
-    E -- no --> X2[print: missing model]
-    E -- yes --> F[probe extras: pillow-heif, photoscript, face-recognition, rawpy]
-    F --> G[macOS only: probe Photos library access]
-    G --> H[summarise pass/fail per check]
-    H --> I{any failures?}
+    E -- no --> X2[FAIL: model not pulled]
+    E -- yes --> F[check exiftool and ffmpeg/ffprobe — WARN if missing]
+    F --> G[if --input-dir / --photos-library: verify readable]
+    G --> H[summarise PASS/WARN/FAIL]
+    H --> I{any required FAIL?}
     I -- yes --> Z1([exit 1])
     I -- no --> Z2([exit 0])
     X1 & X2 --> Z1
@@ -285,8 +289,10 @@ flowchart TD
 
     A2([pyimgtag reprocess]) --> R1{--status filter?}
     R1 -- yes --> R2[ProgressDB.reset_by_status]
-    R1 -- no --> R3[ProgressDB.reset_all]
-    R2 & R3 --> R4[print N entries reset for reprocessing]
+    R1 -- no --> R3{--yes flag?}
+    R3 -- no --> R3X([exit 1: require --yes])
+    R3 -- yes --> R3A[ProgressDB.reset_all]
+    R2 & R3A --> R4[print N entries reset for reprocessing]
     R4 --> RE([exit 0])
 
     A3([pyimgtag cleanup]) --> CL1[ProgressDB.get_cleanup_candidates]
@@ -334,9 +340,9 @@ sequenceDiagram
 
 ---
 
-## Cross-Cutting: Optional Dashboard
+## Cross-Cutting: Live Dashboard
 
-When `--web` is set on `run`, `judge`, or `faces scan`, a tiny in-process FastAPI server is started in a background thread so the user can watch progress, pause/resume, or stop the run from a browser.
+The dashboard is **enabled by default** on `run`, `watch`, `judge`, and `faces scan` (unless `--no-web` or `PYIMGTAG_NO_WEB=1` is set). A tiny in-process FastAPI server runs in a background thread so the user can watch progress, pause/resume, or stop the run from a browser.
 
 ```mermaid
 sequenceDiagram

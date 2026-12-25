@@ -15,21 +15,21 @@ pyimgtag run --input-dir ~/Pictures/exported --limit 20 --dry-run --verbose
 **Real output:**
 ```
 [1/3] blurry_screenshot.jpg
-  Path:     /Users/yuriyr/work/pyimgtag/.worktrees/docs-wiki-guide/examples/fixtures/blurry_screenshot.jpg
+  Path:     /Users/you/Pictures/exported/blurry_screenshot.jpg
   Date:     (unknown)
-  Tags:     sunset, beach, ocean, waves, golden-hour
-  Summary:  golden hour sunset over the Pacific Ocean
-  Scene:    outdoor_leisure
-  Tone:     positive
-  Cleanup:  keep
-  Event:    outing
-  Signif.:  high
+  Tags:     screenshot, text, blurry
+  Summary:  blurry screenshot of a webpage
+  Scene:    other
+  Tone:     neutral
+  Cleanup:  delete
+  Event:    daily
+  Signif.:  low
   GPS:      (none)
   Location: (none)
   Status:   ok
 
 [2/3] city_walk.jpg
-  Path:     /Users/yuriyr/work/pyimgtag/.worktrees/docs-wiki-guide/examples/fixtures/city_walk.jpg
+  Path:     /Users/you/Pictures/exported/city_walk.jpg
   Date:     (unknown)
   Tags:     street, architecture, city, people
   Summary:  busy Paris street with classic Haussmann buildings
@@ -39,11 +39,11 @@ pyimgtag run --input-dir ~/Pictures/exported --limit 20 --dry-run --verbose
   Event:    travel
   Signif.:  medium
   GPS:      48.8566, 2.35219722222222
-  Location: Paris, Paris, Île-de-France, France
+  Location: Paris, Île-de-France, France
   Status:   ok
 
 [3/3] home_dinner.jpg
-  Path:     /Users/yuriyr/work/pyimgtag/.worktrees/docs-wiki-guide/examples/fixtures/home_dinner.jpg
+  Path:     /Users/you/Pictures/exported/home_dinner.jpg
   Date:     (unknown)
   Tags:     food, dinner, candles, family
   Summary:  family dinner with candles on a wooden table
@@ -55,8 +55,6 @@ pyimgtag run --input-dir ~/Pictures/exported --limit 20 --dry-run --verbose
   GPS:      51.5073972222222, -0.1278
   Location: City of Westminster, England, United Kingdom
   Status:   ok
-
-Warning: Ollama is not reachable at http://127.0.0.1:11435: 501 Server Error: Unsupported method ('GET') for url: http://127.0.0.1:11435/api/tags
 
 --- Summary ---
   Scanned:          6
@@ -78,18 +76,20 @@ pyimgtag run --input-dir ~/Pictures/exported
 
 **Real output:**
 ```
-[1/6] mountain_hike.jpg -> screenshot, text, blurry | Sachseln, Schweiz/Suisse/Svizzera/Svizra | ok
-[2/6] office_meeting.jpg -> mountain, hiking, snow, alpine, trail | New York, United States | ok
-[3/6] sunset_beach.jpg -> office, meeting, laptop, whiteboard | San Francisco, United States | ok
-Warning: Ollama is not reachable at http://127.0.0.1:11435: 501 Server Error: Unsupported method ('GET') for url: http://127.0.0.1:11435/api/tags
+[1/6] blurry_screenshot.jpg -> screenshot, text, blurry | ok
+[2/6] city_walk.jpg -> street, architecture, city, people | Paris, France | ok
+[3/6] home_dinner.jpg -> food, dinner, candles, family | City of Westminster, United Kingdom | ok
+[4/6] mountain_hike.jpg -> mountain, hiking, snow, alpine, trail | Sachseln, Switzerland | ok
+[5/6] office_meeting.jpg -> office, meeting, laptop, whiteboard | New York, United States | ok
+[6/6] sunset_beach.jpg -> sunset, beach, ocean, waves, golden-hour | San Francisco, United States | ok
 
 --- Summary ---
   Scanned:          6
-  Processed:        3
+  Processed:        6
   Skipped (date):   0
   Skipped (no GPS): 0
   Skipped (no file):0
-  Skipped (cached): 3
+  Skipped (cached): 0
   Skipped (dedup):  0
   Model failures:   0
   Geocode failures: 0
@@ -115,12 +115,13 @@ pyimgtag run \
 
 **JSON output (first entry):**
 ```json
-# results.json (first entry)
 {
-  "file_path": "/Users/yuriyr/work/pyimgtag/.worktrees/docs-wiki-guide/examples/fixtures/blurry_screenshot.jpg",
-  "file_name": "blurry_screenshot.jpg",
+  "file_path": "/Users/you/Pictures/exported/sunset_beach.jpg",
+  "file_name": "sunset_beach.jpg",
   "source_type": "directory",
   "is_local": true,
+  "media_type": "image",
+  "duration_sec": null,
   "image_date": null,
   "tags": [
     "sunset",
@@ -130,12 +131,13 @@ pyimgtag run \
     "golden-hour"
   ],
   "scene_summary": "golden hour sunset over the Pacific Ocean",
-  "gps_lat": null,
-  "gps_lon": null,
+  "gps_lat": 37.7749,
+  "gps_lon": -122.4194,
   "nearest_place": null,
-  "nearest_city": null,
-  "nearest_region": null,
-  "nearest_country": null,
+  "nearest_city": "San Francisco",
+  "nearest_region": "California",
+  "nearest_country": "United States",
+  "nearest_country_code": "us",
   "processing_status": "ok",
   "error_message": null,
   "phash": null,

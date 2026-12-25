@@ -17,7 +17,7 @@ Starting in **0.8.0**, `pyimgtag run` and `pyimgtag judge` support four intercha
 
 - **Local Ollama (default)** — privacy-first, no per-image cost, works offline. Quality depends on the model you have pulled (`gemma4:e4b` is the default on 24 GB+ RAM / 12 GB+ VRAM systems; on **16 GB RAM** Linux, Windows, or macOS machines keeping Ollama + `pyimgtag` ≤ 12 GB, use `gemma3:4b` or another lighter vision model — see **[16 GB RAM Model Guide](16GB-RAM-Model-Guide)**).
 - **Remote Ollama** — same model surface as local, but offload compute to a GPU host on your LAN. Use `--ollama-url http://gpu-host:11434`. The `--backend` flag stays `ollama`.
-- **Anthropic Claude** — strongest multi-image scene description and verbose verdicts; good when you need the rubric verdicts to read like a professional editor's notes. The default `claude-sonnet-4-6` balances quality and cost; use `--model claude-opus-4-7` for the highest-quality runs.
+- **Anthropic Claude** — strongest multi-image scene description and detailed judge reasons; good when you need scoring feedback to read like an editor's notes. The default `claude-sonnet-4-6` balances quality and cost; use `--model claude-opus-4-7` for the highest-quality runs.
 - **OpenAI** — fast and cheap with `gpt-4o-mini`, very accurate tagging. `gpt-4o` is the higher-quality option. Native JSON-mode keeps response parsing reliable.
 - **Gemini** — strong image understanding and the cheapest of the three hosted options at the `gemini-1.5-flash` tier. Switch to `gemini-1.5-pro` for higher fidelity.
 
@@ -47,20 +47,20 @@ ANTHROPIC_API_KEY=sk-ant-... pyimgtag judge --input-dir ~/photos \
 
 ## Common flags
 
-| Flag                  | Applies to              | What it does                                                                 |
-|-----------------------|-------------------------|------------------------------------------------------------------------------|
-| `--backend BACKEND`   | `run`, `judge`          | Selects the provider. Values: `ollama`, `anthropic`, `openai`, `gemini`.     |
-| `--model NAME`        | `run`, `judge`          | Overrides the per-backend default model.                                     |
-| `--ollama-url URL`    | `run`, `judge`          | Used when `--backend=ollama`. Points at any Ollama-compatible HTTP server.   |
-| `--api-base URL`      | `run`, `judge`          | Override the cloud-API endpoint root (for self-hosted gateways or proxies).  |
-| `--api-key KEY`       | `run`, `judge`          | Pass the cloud key on the command line instead of via an env var.            |
-| `PYIMGTAG_BACKEND`    | environment             | Sets the default `--backend` value.                                          |
+| Flag                  | Applies to                         | What it does                                                                 |
+|-----------------------|------------------------------------|------------------------------------------------------------------------------|
+| `--backend BACKEND`   | `run`, `watch`, `judge`, `events name` | Selects the provider. Values: `ollama`, `anthropic`, `openai`, `gemini` (`events name` supports `ollama` only). |
+| `--model NAME`        | `run`, `watch`, `judge`, `events name` | Overrides the per-backend default model.                                     |
+| `--ollama-url URL`    | `run`, `watch`, `judge`, `events name`, `preflight` | Used when `--backend=ollama`. Points at any Ollama-compatible HTTP server.   |
+| `--api-base URL`      | `run`, `watch`, `judge`            | Override the cloud-API endpoint root (for self-hosted gateways or proxies).  |
+| `--api-key KEY`       | `run`, `watch`, `judge`            | Pass the cloud key on the command line instead of via an env var.            |
+| `PYIMGTAG_BACKEND`    | environment                        | Sets the default `--backend` value.                                          |
 
 ## How a request is built
 
 1. **Image preprocessing is identical across backends.** HEIC and RAW inputs are routed through `sips` / `exiftool` / `rawpy` first; the result is resized to `--max-dim` (default 1280 longest edge), encoded as JPEG quality 85, and base64-encoded. The same bytes are sent to whichever backend you picked.
-2. **The prompt is identical across backends.** For `run` it asks for the strict JSON tag/scene/cleanup schema; for `judge` it asks for integer 1–10 scores per criterion plus a verdict.
-3. **Each backend translates the image + prompt into its native API shape.** The response text is parsed with the same JSON parser, so per-criterion scores are directly comparable across providers.
+2. **The prompt is identical across backends.** For `run` it asks for the strict JSON tag/scene/cleanup schema; for `judge` it asks for a single integer 1–10 `score` plus a 2–4 sentence `reason`.
+3. **Each backend translates the image + prompt into its native API shape.** The response text is parsed with the same JSON parser, so scores and tags are directly comparable across providers.
 
 ## Failure modes
 
@@ -68,7 +68,7 @@ ANTHROPIC_API_KEY=sk-ant-... pyimgtag judge --input-dir ~/photos \
 |------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
 | `Error: No API key for backend 'anthropic'. Set the ANTHROPIC_API_KEY environment variable or pass --api-key.` | The env var is unset (or contains only whitespace). Export it or pass `--api-key`.                                              |
 | `Error: No API key for backend 'gemini'.`                                                | Set `GOOGLE_API_KEY` or `GEMINI_API_KEY`.                                                                                       |
-| `judge failed, skipping` for every image                                                 | Provider returned an HTTP error or non-JSON text. Run with `--verbose`; check rate limits and account credits.                  |
+| `judge failed (<reason>), skipping` for every image                                      | Provider returned an HTTP error or non-JSON text. Run with `--verbose`; check rate limits and account credits.                  |
 | `Ollama not available` warning when `--backend` is a cloud one                           | Cosmetic only — preflight no longer probes Ollama for cloud backends as of 0.8.0. Make sure you're on the latest pyimgtag.      |
 | Long latency on first call                                                               | Cold start on the provider side, or you're hitting `gpt-4o` / `claude-opus` instead of the lighter default. Pass `--limit 5` to verify. |
 

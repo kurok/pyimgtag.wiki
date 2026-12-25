@@ -48,10 +48,12 @@ cd pyimgtag
 pip install -e ".[all,dev]"
 ```
 
-The `[all]` extra includes: `pillow-heif` (HEIC), `photoscript` / `osxphotos`
-(Apple Photos integration), `rawpy` (RAW files), `face-recognition` (face
-management), `pyobjc-framework-Vision` (screen OCR), and `fastapi` + `uvicorn`
-(review / faces UI).
+The `[all]` extra includes all 11 optional runtime extras: `pillow-heif` (HEIC),
+`photoscript` / `osxphotos` (Apple Photos integration), `rawpy` (RAW files),
+`face-recognition` / `scikit-learn` (face management), `pyobjc-framework-Vision`
+(screen OCR), `fastapi` + `uvicorn` + `jinja2` (local webapp), `pyyaml` (YAML
+vocabularies), `send2trash` (`dedup --delete`), `mcp` (MCP server), and
+`onnxruntime` + `tokenizers` (semantic search).
 
 > **Face features:** `pyimgtag` downloads the dlib `.dat` model files
 > automatically on first use to `~/.cache/pyimgtag/face_models/`. See
@@ -100,7 +102,7 @@ The judge scale is integer 1–10 (see [Scoring Photos](Scoring-Photos)).
 ### Import named faces from Apple Photos
 ```bash
 pyimgtag faces import-photos    # reads system default Photos library
-# or pass --photos-library /path/to/library.photoslibrary
+# or pass --library /path/to/library.photoslibrary
 ```
 
 ### Process exported HEIC photos

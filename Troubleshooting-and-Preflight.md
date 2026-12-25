@@ -13,16 +13,16 @@ pyimgtag preflight --input-dir ~/Pictures/exported
 **Real output:**
 ```
 Preflight checks:
-  [FAIL] Ollama is not reachable at http://127.0.0.1:11435: 501 Server Error: Unsupported method ('GET') for url: http://127.0.0.1:11435/api/tags
-  [FAIL] Cannot check model: Ollama not reachable
-  [PASS] exiftool 12.62 is installed
-  [PASS] Directory accessible (7 files)
+  [PASS] Ollama: Ollama is running (1 models available)
+  [PASS] Ollama model: Model 'gemma4:e4b' is available
+  [PASS] exiftool: exiftool 12.76 is installed
+  [PASS] ffmpeg (video): ffmpeg version 7.1
+  [PASS] Directory: Directory accessible (6 files)
 ```
 
 Preflight checks:
-- Ollama is reachable at the configured URL
-- The specified model is pulled and responds
-- The input path exists and contains supported image files
+- **Required (`[FAIL]` exits 1):** Ollama reachability, pulled model availability, and source path accessibility (`--input-dir` / `--photos-library`)
+- **Optional (`[WARN]` does not fail preflight):** `exiftool` (needed for `--write-exif` and RAW/HEIC EXIF) and `ffmpeg`/`ffprobe` (needed for `--include-video`)
 
 ## Common errors
 
@@ -34,9 +34,9 @@ ollama serve
 # or on macOS: open the Ollama app
 ```
 
-### `model not found: gemma4:e4b`
+### `model 'gemma4:e4b' is not pulled. Run 'ollama pull gemma4:e4b'.`
 
-Pull the model:
+Pull the model (or pull `gemma3:4b` on 16 GB RAM machines — see [16 GB RAM Model Guide](16GB-RAM-Model-Guide)):
 ```bash
 ollama pull gemma4:e4b
 ```
@@ -61,9 +61,10 @@ pip install pyimgtag[raw]
 ### `Response parse failed: Could not parse JSON`
 
 The model returned unexpected output. Try:
-1. A larger model: `--model gemma4:e12b`
-2. Reduce `--max-dim` to send a smaller image: `--max-dim 640`
+1. A more capable model (e.g., `--model gemma3:12b` on 24 GB+ RAM, or `--model gemma3:4b` / `--model qwen3-vl:4b` on 16 GB RAM)
+2. Reduce `--max-dim` to send a smaller image: `--max-dim 768`
 3. Increase timeout: `--timeout 300`
+4. Inspect raw replies by setting `PYIMGTAG_PARSE_ERROR_LOG=/tmp/parse-errors.log`
 
 ### Coverage is low / many `error` entries
 

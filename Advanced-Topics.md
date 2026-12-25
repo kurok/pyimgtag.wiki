@@ -43,10 +43,9 @@ pyimgtag run \
 
 **Real output:**
 ```
-[1/6] blurry_screenshot.jpg -> sunset, beach, ocean, waves, golden-hour | ok
-Warning: Ollama is not reachable at http://127.0.0.1:11435: 501 Server Error: Unsupported method ('GET') for url: http://127.0.0.1:11435/api/tags
 Computing perceptual hashes...
-Found 1 duplicate groups (5 images skipped, keeping 1 per group)
+Found 1 duplicate group (5 images skipped, keeping 1 per group)
+[1/1] blurry_screenshot.jpg -> screenshot, text, blurry | ok
 
 --- Summary ---
   Scanned:          6
@@ -77,6 +76,8 @@ fields.
 |---|---|---|
 | `--write-exif` | false | Write keywords and description to EXIF |
 | `--sidecar-only` | false | Write to an XMP sidecar instead of modifying the original |
+| `--hierarchical-keywords` | false | Also write Lightroom / digiKam hierarchical XMP trees (`Places\|...`, `Tags\|...`, `People\|...`, `Events\|...`) |
+| `--write-rating` | false | Map any stored 1–10 judge score onto XMP 1–5 star ratings |
 | `--metadata-format auto\|xmp\|iptc\|exif` | `auto` | Underlying tag set; `auto` picks the most compatible per file type |
 
 ## Reverse geocoding
@@ -91,7 +92,11 @@ pyimgtag run --input-dir ~/Pictures/exported --skip-no-gps
 
 ## Cross-platform (Linux / Windows)
 
-All features except Apple Photos write-back work on Linux and Windows:
+All core features — tagging, EXIF write-back, geocoding, judge, dedup, semantic
+search, face clustering/reference matching, events, and the local webapp — work
+on Linux and Windows. Only Apple Photos integration (`--photos-library`,
+`--write-back`, `faces import-photos`, `events apply --photos-albums`, `/edit`)
+and Apple Vision screen OCR (`faces capture-names`) are macOS-only:
 
 ```bash
 pyimgtag run \
@@ -100,14 +105,16 @@ pyimgtag run \
   --write-exif
 ```
 
-On Windows, use WSL or Git Bash. `--write-back` will warn and skip gracefully on non-macOS.
+On Windows, use PowerShell, WSL, or Git Bash. `--write-back` warns and skips
+gracefully on non-macOS. See [16 GB RAM Model Guide](16GB-RAM-Model-Guide) if
+running on CPU with 16 GB total RAM.
 
 ## Custom model / Ollama URL
 
 ```bash
-# Remote Ollama instance
+# Remote Ollama instance (e.g. a GPU server on your LAN)
 pyimgtag run \
   --input-dir ~/Pictures \
   --ollama-url http://192.168.1.10:11434 \
-  --model gemma4:e12b
+  --model gemma3:12b
 ```

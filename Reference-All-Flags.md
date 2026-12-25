@@ -1,13 +1,13 @@
 # Reference: All Flags
 
-Complete flag reference for every pyimgtag subcommand, generated against
-**v0.13.3**. The canonical source is `pyimgtag <subcommand> --help` —
-this page mirrors that output for offline reference.
+Complete flag reference for every `pyimgtag` subcommand. The canonical source
+is `pyimgtag <subcommand> --help` — this page mirrors that output for offline
+reference.
 
 ## Top-level
 
 ```
-pyimgtag {run,status,reprocess,preflight,cleanup,review,faces,query,judge,tags}
+pyimgtag {run,watch,status,reprocess,preflight,cleanup,cleanup-drift,review,faces,query,index,search,events,export,immich-sync,judge,tags,dedup,insights,mcp,prompt}
 ```
 
 `pyimgtag --version` prints the installed version. Set
@@ -31,8 +31,17 @@ invocation.
 | `--date YYYY-MM-DD` | — | Single date filter |
 | `--date-from YYYY-MM-DD` | — | Start of date range |
 | `--date-to YYYY-MM-DD` | — | End of date range |
-| `--extensions EXT,...` | `jpg,jpeg,heic,png` | File types (e.g. add `cr2,nef,arw,dng,raf,orf,rw2` for RAW) |
+| `--extensions EXT,...` | `jpg,jpeg,heic,png,tif,tiff,webp` | File types (e.g. add `cr2,cr3,nef,arw,dng,raf,orf,rw2` for RAW) |
+| `--include-video` | false | Also tag video clips by sampling keyframes via `ffmpeg`/`ffprobe` |
+| `--video-frames N` | `3` | Keyframes to sample per video clip |
+| `--video-extensions EXT,...` | `mp4,mov,m4v` | Comma-separated video extensions |
+| `--vocabulary FILE` | env `PYIMGTAG_VOCABULARY` | Controlled tag vocabulary (`.json`, or `.yaml` with `[vocab]`) |
+| `--prompt-template FILE` | env `PYIMGTAG_PROMPT_TEMPLATE` | Custom tagging prompt template |
+| `--tag-language LANG` | — | Output language for tags/summaries (model-dependent) |
 | `--skip-no-gps` | false | Skip images without GPS data |
+| `--skip-existing` | false | Fully skip unchanged photos already complete in the DB |
+| `--jobs N`, `-j N` | `1` | Concurrent model requests (`0` = auto: 2 for Ollama, up to 8 for cloud) |
+| `--max-rps RPS` | unlimited | Cap model requests per second across all workers |
 | `--dry-run` | false | Read-only, no DB writes |
 | `--output-json FILE` | — | Write results to JSON |
 | `--output-csv FILE` | — | Write results to CSV |
@@ -50,6 +59,8 @@ invocation.
 | `--write-back-mode overwrite\|append` | `overwrite` | Replace all keywords or merge with existing ones |
 | `--write-exif` | false | Write description/keywords to EXIF (cross-platform) |
 | `--sidecar-only` | false | Write to XMP sidecar instead of modifying the original |
+| `--hierarchical-keywords` | false | Also write Lightroom/digiKam hierarchical XMP trees |
+| `--write-rating` | false | With `--write-exif` or `--sidecar-only`: map stored 1–10 judge score to XMP 1–5 stars |
 | `--metadata-format auto\|xmp\|iptc\|exif` | `auto` | EXIF write strategy |
 | `--no-recursive` | false | Do not scan subdirectories |
 | `--newest-first` | false | Process most recent images first |
@@ -59,25 +70,47 @@ invocation.
 | `--web-port PORT` | `8770` | Dashboard bind port |
 | `--no-browser` | false | Do not auto-open the browser |
 
+## `pyimgtag watch`
+
+Inherits every `pyimgtag run` flag, plus:
+
+| Flag | Default | Description |
+|---|---|---|
+| `--interval N` | `300` | Seconds between poll cycles |
+| `--max-cycles N` | unlimited | Stop after N poll cycles |
+| `--install-service` | false | Write and enable a launchd (macOS) or systemd user (Linux) service |
+| `--uninstall-service` | false | Unload and remove the installed service |
+| `--force` | false | Overwrite an existing service unit file |
+
 ## `pyimgtag status`
 
 | Flag | Default | Description |
 |---|---|---|
-| `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress database |
+| `--format table\|json` | `table` | Output format |
+| `--db PATH` | `$PYIMGTAG_DB` or `~/.cache/pyimgtag/progress.db` | Progress database |
 
 ## `pyimgtag reprocess`
 
 | Flag | Default | Description |
 |---|---|---|
 | `--status STATUS` | (all) | Only reset entries with this status (e.g. `error`) |
-| `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress database |
+| `--yes` | false | Required confirmation when resetting all entries (no `--status`) |
+| `--db PATH` | `$PYIMGTAG_DB` or `~/.cache/pyimgtag/progress.db` | Progress database |
 
 ## `pyimgtag cleanup`
 
 | Flag | Default | Description |
 |---|---|---|
 | `--include-review` | false | Also show `review` candidates (default: `delete` only) |
-| `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress database |
+| `--format table\|json` | `table` | Output format |
+| `--db PATH` | `$PYIMGTAG_DB` or `~/.cache/pyimgtag/progress.db` | Progress database |
+
+## `pyimgtag cleanup-drift`
+
+| Flag | Default | Description |
+|---|---|---|
+| `--prune` | false | Delete DB rows whose backing files are gone (default: dry-run report) |
+| `--db PATH` | `$PYIMGTAG_DB` or `~/.cache/pyimgtag/progress.db` | Progress database |
 
 ## `pyimgtag preflight`
 
@@ -105,12 +138,18 @@ Boots the unified webapp on the review port. Same UI surface as
 | Flag | Default | Description |
 |---|---|---|
 | `--tag TAG` | — | Case-insensitive substring match on a tag |
+| `--include-children` | false | Expand `--tag` using descendant tags in `--vocabulary` |
+| `--vocabulary FILE` | env `PYIMGTAG_VOCABULARY` | Controlled vocabulary file for `--include-children` |
 | `--has-text` | false | Only images with detected text (mutually exclusive with `--no-text`) |
 | `--no-text` | false | Only images without detected text |
 | `--cleanup CLASS` | — | Filter by `cleanup_class` (e.g. `delete`, `review`) |
 | `--scene-category SCENE` | — | Filter by `scene_category` (exact match) |
 | `--city CITY` | — | Substring match on `nearest_city` |
 | `--country COUNTRY` | — | Substring match on `nearest_country` |
+| `--bbox S,W,N,E` | — | Filter to photos inside GPS bounding box |
+| `--year YYYY` / `--month YYYY-MM` | — | Filter by capture year or month |
+| `--type image\|video` | — | Filter by media type |
+| `--event ID` | — | Filter by event ID |
 | `--status ok\|error` | — | Filter by processing status |
 | `--format table\|json\|paths` | `table` | Output format |
 | `--limit N` | unlimited | Max results |
@@ -122,12 +161,16 @@ Boots the unified webapp on the review port. Same UI surface as
 |---|---|---|
 | `--input-dir PATH` | — | Exported image folder |
 | `--photos-library PATH` | — | Apple Photos library (macOS only) |
-| `--extensions EXT,...` | `jpg,jpeg,heic,png,tiff,webp` | File types |
+| `--extensions EXT,...` | `jpg,jpeg,heic,png,tif,tiff,webp` | File types |
+| `--include-video` | false | Also score video clips (middle frame via `ffmpeg`/`ffprobe`) |
+| `--video-extensions EXT,...` | `mp4,mov,m4v` | Video extensions when `--include-video` is set |
 | `--limit N` | unlimited | Max images to score |
-| `--min-score SCORE` | — | Only show results with weighted score ≥ SCORE |
+| `--min-score SCORE` | — | Only show results with score ≥ SCORE (integer 1–10) |
 | `--sort-by score\|name` | `score` | Final sort order |
 | `--output-json FILE` | — | Write ranked results to JSON |
-| `--verbose` | false | Per-criterion breakdown |
+| `--verbose` / `-v` | false | Show the model's written `reason` for each score |
+| `--jobs N`, `-j N` | `1` | Concurrent model requests (`0` = auto) |
+| `--max-rps RPS` | unlimited | Cap model requests per second across all workers |
 | `--no-recursive` | false | Do not scan subdirectories |
 | `--write-back` | false | Write the score keyword back to Apple Photos *(macOS + `--photos-library` only)* |
 | `--write-back-mode overwrite\|append` | `overwrite` | Whether write-back replaces or merges keywords |
@@ -149,7 +192,7 @@ Boots the unified webapp on the review port. Same UI surface as
 ## `pyimgtag faces`
 
 ```
-pyimgtag faces {scan,cluster,review,apply,import-photos,match-references,capture-names,ui}
+pyimgtag faces {scan,cluster,review,apply,import-photos,match-references,capture-names,ui,reset,reset-untrusted,recluster}
 ```
 
 ### `pyimgtag faces scan`
@@ -163,7 +206,7 @@ pyimgtag faces {scan,cluster,review,apply,import-photos,match-references,capture
 | `--max-dim N` | `1280` | Max image dimension for face detection |
 | `--detection-model hog\|cnn` | preset | Detection backend (`hog` = fast CPU, `cnn` = accurate GPU); overrides preset |
 | `--upsample N` / `--num-jitters N` / `--min-face-size N` | preset | Granular overrides for the preset |
-| `--extensions EXT,...` | inherited | Comma-separated extensions |
+| `--extensions EXT,...` | `jpg,jpeg,heic,png` | Comma-separated extensions |
 | `--limit N` | unlimited | Max images to scan |
 | `--web` / `--no-web` / `--web-host` / `--web-port` / `--no-browser` | — | Dashboard knobs (default port `8770`) |
 
@@ -177,7 +220,7 @@ pyimgtag faces {scan,cluster,review,apply,import-photos,match-references,capture
 
 ### `pyimgtag faces review`
 
-CLI-only. Lists detected persons and face counts. Takes only `--db`.
+CLI-only. Lists detected persons and face counts. Accepts `--format {table,json}` and `--db`.
 
 ### `pyimgtag faces apply`
 
@@ -185,8 +228,9 @@ CLI-only. Lists detected persons and face counts. Takes only `--db`.
 |---|---|---|
 | `--write-exif` | false | Write person keywords to image EXIF via exiftool |
 | `--sidecar-only` | false | Write to XMP sidecar instead of modifying the original |
+| `--hierarchical-keywords` | false | Also write `People|<name>` hierarchical XMP keywords |
 | `--dry-run` | false | Preview keyword changes without writing |
-| `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress database |
+| `--db PATH` | `$PYIMGTAG_DB` or `~/.cache/pyimgtag/progress.db` | Progress database |
 
 ### `pyimgtag faces import-photos`
 
@@ -232,7 +276,8 @@ Launches the unified webapp (Faces page front-and-centre).
 |---|---|---|
 | `--host HOST` | `127.0.0.1` | Bind address |
 | `--port PORT` | `8766` | Port |
-| `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress database |
+| `--no-browser` | false | Do not auto-open the browser |
+| `--db PATH` | `$PYIMGTAG_DB` or `~/.cache/pyimgtag/progress.db` | Progress database |
 
 ## `pyimgtag tags`
 
@@ -244,7 +289,8 @@ pyimgtag tags {list,rename,delete,merge}
 
 | Flag | Default | Description |
 |---|---|---|
-| `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress database |
+| `--format table\|json` | `table` | Output format |
+| `--db PATH` | `$PYIMGTAG_DB` or `~/.cache/pyimgtag/progress.db` | Progress database |
 
 ### `pyimgtag tags rename`
 
@@ -275,19 +321,41 @@ is two positional args.
 | `--dry-run` | false | Preview without writing |
 | `--db PATH` | `~/.cache/pyimgtag/progress.db` | Progress database |
 
+## Additional Subcommands
+
+Run `pyimgtag <subcommand> --help` for full details on:
+
+- **`pyimgtag index` / `pyimgtag search`** — Local CLIP ONNX semantic indexing and free-text / `--similar-to` retrieval (`[search]` extra; `--model-dir` / `PYIMGTAG_SEARCH_MODEL_DIR`).
+- **`pyimgtag events {detect,list,show,name,rename,apply}`** — Spatiotemporal event/trip clustering, metadata-only naming, and album export (`--export-dir`, `--photos-albums`, `--write-keywords`).
+- **`pyimgtag dedup {scan,list,resolve,undo}`** — Library-wide perceptual duplicate/burst grouping and reversible quarantine/trash resolution (`--move-to`, `--delete --yes`).
+- **`pyimgtag export`** — Export the whole DB as `--format csv|json|digikam`.
+- **`pyimgtag immich-sync`** — Push tags and favorites to an Immich server (`IMMICH_API_KEY`).
+- **`pyimgtag insights`** — Library statistics report as terminal table, standalone HTML, or JSON.
+- **`pyimgtag mcp`** — Local stdio MCP server (`[mcp]` extra; read-only by default, `--enable-writes --export-root` to opt in).
+- **`pyimgtag prompt {show,validate}`** — Inspect or validate custom tagging prompt templates.
+
 ## Environment variables
 
 | Variable | Used by | Effect |
 |---|---|---|
-| `PYIMGTAG_BACKEND` | `run` / `judge` | Default `--backend` |
-| `OLLAMA_URL` | `run` / `judge` / `preflight` | Default `--ollama-url` |
+| `PYIMGTAG_BACKEND` | `run` / `watch` / `judge` / `events name` | Default `--backend` |
+| `PYIMGTAG_VOCABULARY` | `run` / `query --include-children` | Default controlled-vocabulary file |
+| `PYIMGTAG_PROMPT_TEMPLATE` | `run` | Default custom prompt template file |
+| `OLLAMA_URL` | `run` / `watch` / `judge` / `preflight` / `events name` | Default `--ollama-url` |
 | `ANTHROPIC_API_KEY` | `--backend anthropic` | Auth for Claude |
 | `OPENAI_API_KEY` | `--backend openai` | Auth for OpenAI |
 | `GOOGLE_API_KEY` / `GEMINI_API_KEY` | `--backend gemini` | Auth for Gemini |
+| `IMMICH_API_KEY` | `immich-sync` | Auth for Immich server |
+| `PYIMGTAG_DB` | every `--db` command & `python -m pyimgtag.webapp` | Default progress DB path when `--db` is omitted |
+| `PYIMGTAG_MCP_ENABLE_WRITES` | `mcp` | `1`/`true`/`yes`/`on` enables write tools |
 | `PYIMGTAG_NO_WEB` | dashboard-spawning commands | `1`/`true`/`yes` disables dashboard by default |
+| `PYIMGTAG_MAP_TILES` / `PYIMGTAG_MAP_TILES_ATTRIBUTION` | `/map` page | Custom tile server URL template and credit line |
+| `PYIMGTAG_FACE_MODEL_DIR` | `faces` | Directory with pre-downloaded dlib `.dat` files |
+| `PYIMGTAG_SEARCH_MODEL_DIR` | `index` / `search` / `/search` / `mcp` | Directory with pre-downloaded CLIP ONNX files |
 | `PYIMGTAG_NO_UPDATE_CHECK` | all `pyimgtag` invocations | Skip PyPI update check |
-| `PYIMGTAG_USE_PHOTOSCRIPT` | `--write-back` / faces import | Use in-process photoscript instead of osascript |
-| `PYIMGTAG_PARSE_ERROR_LOG` | `pyimgtag run` | Override Ollama JSON parse-error log path |
-| `PYIMGTAG_DB` / `HOST` / `PORT` / `PYIMGTAG_LOG_LEVEL` | `python -m pyimgtag.webapp` | Standalone webapp launcher |
+| `PYIMGTAG_NO_MIGRATION_BACKUP` | DB open | `1` skips `<db>.bak-v<N>` backup before schema migration |
+| `PYIMGTAG_USE_PHOTOSCRIPT` | `--write-back` / faces import | Opt into in-process `photoscript` instead of `osascript` |
+| `PYIMGTAG_PARSE_ERROR_LOG` | `run` / `judge` | Opt-in path to log raw unparseable model replies |
+| `HOST` / `PORT` / `PYIMGTAG_LOG_LEVEL` | `python -m pyimgtag.webapp` | Standalone webapp launcher |
 | `PYIMGTAG_SCREENSHOT_DB` | screenshot test suite | Use existing DB instead of sandbox |
 | `BASE_URL` / `PYIMGTAG_E2E_HEADLESS` | `tests/e2e/` Playwright suite | Smoke-test target / visible browser |
