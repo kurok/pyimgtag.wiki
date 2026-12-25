@@ -15,7 +15,7 @@ Starting in **0.8.0**, `pyimgtag run` and `pyimgtag judge` support four intercha
 
 ## When to use which
 
-- **Local Ollama (default)** — privacy-first, no per-image cost, works offline. Quality depends on the model you have pulled (`gemma4:e4b` is the recommended default).
+- **Local Ollama (default)** — privacy-first, no per-image cost, works offline. Quality depends on the model you have pulled (`gemma4:e4b` is the default on 24 GB+ RAM / 12 GB+ VRAM systems; on **16 GB RAM** Linux, Windows, or macOS machines keeping Ollama + `pyimgtag` ≤ 12 GB, use `gemma3:4b` or another lighter vision model — see **[16 GB RAM Model Guide](16GB-RAM-Model-Guide)**).
 - **Remote Ollama** — same model surface as local, but offload compute to a GPU host on your LAN. Use `--ollama-url http://gpu-host:11434`. The `--backend` flag stays `ollama`.
 - **Anthropic Claude** — strongest multi-image scene description and verbose verdicts; good when you need the rubric verdicts to read like a professional editor's notes. The default `claude-sonnet-4-6` balances quality and cost; use `--model claude-opus-4-7` for the highest-quality runs.
 - **OpenAI** — fast and cheap with `gpt-4o-mini`, very accurate tagging. `gpt-4o` is the higher-quality option. Native JSON-mode keeps response parsing reliable.

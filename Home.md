@@ -4,8 +4,9 @@ Tag images using a local Gemma model for searchable tags, with optional Apple Ph
 
 ## Quick Links
 - [macOS Setup](macOS-Setup)
-- [Linux Setup](Linux-Setup)  
+- [Linux Setup](Linux-Setup)
 - [Windows Setup](Windows-Setup)
+- [16 GB RAM Model Guide (Linux, Windows, macOS)](16GB-RAM-Model-Guide)
 - [Platform Troubleshooting](Platform-Troubleshooting)
 - [Full documentation](https://kurok.github.io/pyimgtag/)
 - [GitHub repository](https://github.com/kurok/pyimgtag)

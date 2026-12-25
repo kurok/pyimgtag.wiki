@@ -10,6 +10,13 @@
 
 ---
 
+**Setup**
+- [macOS Setup](macOS-Setup)
+- [Linux Setup](Linux-Setup)
+- [Windows Setup](Windows-Setup)
+- [16 GB RAM Model Guide](16GB-RAM-Model-Guide)
+- [Platform Troubleshooting](Platform-Troubleshooting)
+
 **Developer**
 - [Use-Case Diagrams](Use-Case-Diagrams)
 - [Choosing a Backend](Choosing-a-Backend)

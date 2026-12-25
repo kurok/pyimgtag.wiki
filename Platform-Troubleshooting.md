@@ -17,9 +17,10 @@ sudo systemctl start ollama # Linux (systemd)
 ollama pull gemma4:e4b
 ```
 
-### Ollama model too slow
-- Ensure Ollama is using GPU acceleration (check `ollama ps`)
-- Reduce image size with `--max-dim 640`
+### Ollama model too slow or out of memory (16 GB RAM)
+- On 16 GB RAM machines (Linux/Windows CPU or 16 GB Apple Silicon), the default `gemma4:e4b` (~9.6 GB on disk) can exhaust memory and trigger heavy swap. Switch to a 2B–4B vision model (`gemma3:4b`, `qwen3-vl:4b`, `qwen3.5:4b`, `qwen2.5vl:3b`) and cap Ollama's env vars — see **[16 GB RAM Model Guide](16GB-RAM-Model-Guide)**.
+- Ensure Ollama is using GPU acceleration if available (check `ollama ps`)
+- Reduce image size with `--max-dim 1024` or `--max-dim 768`, and raise `--timeout 300` on CPU
 - On Apple Silicon, Ollama uses Metal automatically
 
 ### `exiftool: command not found`
@@ -73,7 +74,7 @@ Expected behaviour. `--write-back` is macOS-only (requires AppleScript). Use `--
 ### `'pyimgtag' is not recognized as a command`
 Python's Scripts folder is not in PATH. Fix:
 1. Reinstall Python and check **"Add Python to PATH"**
-2. Or add manually: `C:\Users\<you>\AppData\Local\Programs\Python\Python311\Scripts`
+2. Or add manually: `C:\Users\<you>\AppData\Local\Programs\Python\Python312\Scripts`
 
 ### Long path errors
 Enable long path support (run PowerShell as Administrator):
